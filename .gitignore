@@ -21,3 +21,6 @@
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+
+# source audio (WAV masters); only the MP3 in public/audio ships
+audio-src/

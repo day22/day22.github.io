@@ -45,6 +45,12 @@ export const testRun = [
 ];
 
 export const about = {
+  // One test-style tag per illustrated card, in paragraph order.
+  cardTags: [
+    'grew up in Seattle, WA',
+    'tested end-to-end, box to box',
+    'keeps time on drums, piano, and guitar',
+  ],
   paragraphs: [
     "I grew up in Seattle and have called Portland home for the last eight years, so the Pacific Northwest is basically part of my personality. I grew up skiing, rock climbing, and mountain biking, and I'm happiest somewhere with a mountain in view.",
     "These days, a big part of my life is soccer. I play a lot of pickup and on several teams. I love it because it's a beautiful way to connect with people I'd never have met otherwise and might have nothing else in common with. And as a Seattle kid, I'm a big Seattle Sounders supporter.",

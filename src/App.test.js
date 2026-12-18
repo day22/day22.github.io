@@ -1,6 +1,6 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import App from './App';
-import { experience, projects } from './data/content';
+import { about, experience, projects } from './data/content';
 
 // The site is a test suite about Aidan, so it gets real tests too.
 
@@ -39,4 +39,15 @@ test('has a music player with play and SoundCloud link', () => {
     'href',
     expect.stringContaining('soundcloud.com')
   );
+});
+
+test('illustrates the first three About paragraphs as alternating rows', () => {
+  render(<App />);
+  const rows = within(screen.getByTestId('about-rows')).getAllByRole('article');
+  expect(rows).toHaveLength(3);
+  about.cardTags.forEach((tag, i) => {
+    expect(rows[i]).toHaveTextContent(tag);
+    expect(rows[i]).toHaveTextContent(about.paragraphs[i]);
+  });
+  expect(screen.getAllByRole('button', { name: /replay/i })).toHaveLength(2);
 });
