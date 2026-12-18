@@ -1,46 +1,43 @@
-/* Footer.css */
-
-.footer {
-  width: 100%;
-  position: relative; /* stays in the normal flow */
-  background-color: #212529; /* Bootstrap dark */
-  color: #dee2e6;          /* Bootstrap light */
-  padding: 1.5rem 0;
-  font-size: 0.9rem;
-  border-radius: 12px 12px 0 0;
-
+.site-footer {
+  border-top: 1px solid var(--line);
+  padding: 32px 0;
+  font-family: var(--mono);
+  font-size: 14px;
+  color: var(--muted);
 }
 
-/* Container flex already handled by Bootstrap utility classes */
+.footer-inner {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+
+.footer-inner p {
+  margin: 0;
+}
+
+.social-links {
+  display: flex;
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
 
 .social-links a {
-  display: inline-block;
-  margin: 0 0.5rem;
-  color: #adb5bd;
-  transition: color 0.25s ease, transform 0.25s ease;
-}
-
-.social-links a:hover {
-  color: #ffffff;
-  transform: translateY(-3px);
-}
-
-.social-links a:focus {
-  outline: 2px solid #2e81b3; /* accessible focus ring */
-  outline-offset: 4px;
-}
-
-.footer-copy {
-  color: #6c757d;
-}
-
-/* On small screens we center-align text; on md+ it’s justified by the parent flex */
-.footer .container {
+  display: inline-flex;
   align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  color: var(--ink);
 }
 
-@media (min-width: 768px) {
-  .footer .container {
-    justify-content: space-between;
-  }
+.social-links a:hover,
+.social-links a:focus-visible {
+  background: var(--card);
+  outline: 1px solid var(--line);
 }

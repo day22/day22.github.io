@@ -1,33 +1,30 @@
 import React from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import {
-  faGithub,
-  faLinkedin,
-  faInstagram,
-} from '@fortawesome/free-brands-svg-icons';
+import { faGithub, faLinkedin, faSoundcloud } from '@fortawesome/free-brands-svg-icons';
+import { links } from '../data/content';
 import './Footer.css';
 
-const Footer = () => {
-  return (
-    <footer className="footer bg-dark text-light py-4">
-      <div className="container d-flex flex-column flex-md-row justify-content-between align-items-center">
-        <div className="social-links mb-1 mb-md-0">
-          <a href="https://github.com/day22" target="_blank" rel="noopener noreferrer" aria-label="GitHub">
-            <FontAwesomeIcon icon={faGithub} size="2x" />
-          </a>
-          <a href="https://www.linkedin.com/in/aidan-day-991901198/" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn">
-            <FontAwesomeIcon icon={faLinkedin} size="2x" />
-          </a>
-          <a href="https://www.instagram.com/aidan_day_/" target="_blank" rel="noopener noreferrer" aria-label="Instagram">
-            <FontAwesomeIcon icon={faInstagram} size="2x" />
-          </a>
-        </div>
-        <div className="footer-copy text-center text-md-end">
-          &copy; {new Date().getFullYear()} Aidan Day. All rights reserved.
-        </div>
-      </div>
-    </footer>
-  );
-};
+const socials = [
+  { href: links.linkedin, label: 'LinkedIn', icon: faLinkedin },
+  { href: links.github, label: 'GitHub', icon: faGithub },
+  { href: links.soundcloud, label: 'SoundCloud', icon: faSoundcloud },
+];
+
+const Footer = () => (
+  <footer className="site-footer">
+    <div className="container footer-inner">
+      <ul className="social-links">
+        {socials.map((s) => (
+          <li key={s.label}>
+            <a href={s.href} target="_blank" rel="noopener noreferrer" aria-label={s.label}>
+              <FontAwesomeIcon icon={s.icon} size="lg" />
+            </a>
+          </li>
+        ))}
+      </ul>
+      <p>© {new Date().getFullYear()} Aidan Day · Built and tested in Portland, OR</p>
+    </div>
+  </footer>
+);
 
 export default Footer;

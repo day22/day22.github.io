@@ -1,47 +1,73 @@
-import React from 'react';
-import { Link } from 'react-router-dom';
-import logo from '../public/imgs/logo.png';
+import React, { useEffect, useState } from 'react';
 import './Header.css';
 
+const navItems = [
+  { id: 'about', label: 'About' },
+  { id: 'experience', label: 'Experience' },
+  { id: 'projects', label: 'Projects' },
+  { id: 'contact', label: 'Contact' },
+];
+
 const Header = () => {
+  const [progress, setProgress] = useState(0);
+  const [active, setActive] = useState('');
+
+  // Scroll progress bar, styled like a test run filling up.
+  useEffect(() => {
+    const onScroll = () => {
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      setProgress(max > 0 ? Math.min(1, window.scrollY / max) : 0);
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll);
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+    };
+  }, []);
+
+  // Highlight the nav link for the section on screen.
+  useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined') return undefined;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) setActive(entry.target.id);
+        });
+      },
+      { rootMargin: '-45% 0px -50% 0px' }
+    );
+    navItems.forEach((item) => {
+      const el = document.getElementById(item.id);
+      if (el) observer.observe(el);
+    });
+    return () => observer.disconnect();
+  }, []);
+
   return (
-    <header id="header">
-      <nav className="navbar navbar-expand-lg fixed-top bg-white shadow-sm py-2">
-        <div className="container-fluid">
-          <Link to="/" className="navbar-brand d-flex align-items-center">
-            <img src={logo} alt="Logo" width="40" height="40" className="rounded-circle me-2" />
-          </Link>
-
-          <button
-            className="navbar-toggler"
-            type="button"
-            data-bs-toggle="collapse"
-            data-bs-target="#navbarNav"
-            aria-controls="navbarNav"
-            aria-expanded="false"
-            aria-label="Toggle navigation"
-          >
-            <span className="navbar-toggler-icon"></span>
-          </button>
-
-          <div className="collapse navbar-collapse justify-content-end" id="navbarNav">
-            <ul className="navbar-nav gap-2">
-              <li className="nav-item">
-                <Link className="nav-link custom-link" to="/">Home</Link>
+    <header className="site-header">
+      <div className="container header-inner">
+        <a href="#top" className="brand">
+          aidanday.com<span className="cursor" aria-hidden="true">_</span>
+        </a>
+        <nav aria-label="Main">
+          <ul className="nav-list">
+            {navItems.map((item) => (
+              <li key={item.id}>
+                <a
+                  href={`#${item.id}`}
+                  className={active === item.id ? 'is-active' : ''}
+                  aria-current={active === item.id ? 'true' : undefined}
+                >
+                  {item.label}
+                </a>
               </li>
-              <li className="nav-item">
-                <Link className="nav-link custom-link" to="/about">About</Link>
-              </li>
-              <li className="nav-item">
-                <Link className="nav-link custom-link" to="/projects">Projects</Link>
-              </li>
-              <li className="nav-item">
-                <Link className="nav-link custom-link" to="/contact">Contact</Link>
-              </li>
-            </ul>
-          </div>
-        </div>
-      </nav>
+            ))}
+          </ul>
+        </nav>
+      </div>
+      <div className="scroll-progress" style={{ transform: `scaleX(${progress})` }} aria-hidden="true" />
     </header>
   );
 };

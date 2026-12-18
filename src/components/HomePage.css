@@ -86,15 +86,24 @@
   margin-top: 2rem;
 }
 
+/* Before */
 .actions-container.transition {
   opacity: 0;
   transform: translateY(20px);
   transition: opacity 0.6s, transform 0.6s;
 }
 
+/* After: lock scale to 1 */
+.actions-container.transition {
+  opacity: 0;
+  transform: translateY(20px) scale(1);
+  transition: opacity 0.6s ease-out, transform 0.6s ease-out;
+}
+
+/* And when visible: */
 .fade-in-section.is-visible .actions-container.transition {
   opacity: 1;
-  transform: none;
+  transform: translateY(0) scale(1);
 }
 
 .profile-frame {

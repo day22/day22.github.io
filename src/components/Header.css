@@ -1,30 +1,105 @@
-/* Header.css */
-
-.navbar {
-  transition: all 0.3s ease;
-  border-radius: 0 0 12px 12px;
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: rgba(247, 245, 238, 0.92);
+  backdrop-filter: blur(6px);
+  border-bottom: 1px solid var(--line);
 }
 
-.custom-link {
+.header-inner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  min-height: 64px;
+}
+
+.brand {
+  font-family: var(--mono);
+  font-weight: 700;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.nav-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-family: var(--mono);
+  font-size: 14px;
+}
+
+.nav-list a {
+  display: inline-block;
+  padding: 10px 0;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.nav-list a:hover,
+.nav-list a:focus-visible {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+.nav-list a {
   position: relative;
-  transition: color 0.3s ease;
 }
 
-.custom-link:hover {
-  color: #2e81b3; /* Bootstrap primary color or your own */
-}
-
-.custom-link::after {
-  content: "";
+.nav-list a::after {
+  content: '';
   position: absolute;
-  width: 0%;
-  height: 2px;
-  bottom: 0;
   left: 0;
-  background-color: #2e81b3;
-  transition: width 0.3s;
+  right: 0;
+  bottom: 4px;
+  height: 2px;
+  background: var(--pass-ink);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.25s ease;
 }
 
-.custom-link:hover::after {
-  width: 100%;
+.nav-list a:hover::after,
+.nav-list a.is-active::after {
+  transform: scaleX(1);
+}
+
+.nav-list a.is-active {
+  color: var(--ink);
+}
+
+.nav-list a:hover,
+.nav-list a:focus-visible {
+  text-decoration: none;
+}
+
+.cursor {
+  display: inline-block;
+  margin-left: 2px;
+  color: var(--pass-ink);
+  animation: blink 1.1s steps(1) infinite;
+}
+
+.scroll-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 3px;
+  background: var(--pass);
+  transform-origin: left;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cursor {
+    animation: none;
+  }
+  .nav-list a::after {
+    transition: none;
+  }
 }
