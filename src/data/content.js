@@ -5,6 +5,8 @@ export const links = {
   linkedin: 'https://www.linkedin.com/in/aidan-day-991901198/',
   github: 'https://github.com/day22',
   soundcloud: 'https://soundcloud.com/aidan-day-2',
+  // Track embedded in the About section's music player.
+  featuredTrack: 'https://soundcloud.com/aidan-day-2/123a1',
 };
 
 export const hero = {

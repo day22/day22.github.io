@@ -1,6 +1,6 @@
 import React from 'react';
 import TestRunner from './TestRunner';
-import { hero, links } from '../data/content';
+import { hero } from '../data/content';
 
 // Wrap the word "break" so it can glitch on hover.
 const renderHeadline = (text) => {
@@ -24,9 +24,6 @@ const Hero = () => (
       <div className="button-row hero-enter" style={{ '--d': 3 }}>
         <a href="#experience" className="btn btn-solid">
           See my experience <span className="btn-arrow" aria-hidden="true">→</span>
-        </a>
-        <a href={links.soundcloud} className="btn btn-outline" target="_blank" rel="noopener noreferrer">
-          Hear my music
         </a>
       </div>
     </div>

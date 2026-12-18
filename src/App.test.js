@@ -30,3 +30,13 @@ test('has a LinkedIn contact link', () => {
     expect.stringContaining('linkedin.com')
   );
 });
+
+test('has a music player with play and SoundCloud link', () => {
+  render(<App />);
+  expect(screen.getByRole('button', { name: 'Play' })).toBeInTheDocument();
+  expect(screen.getByRole('slider', { name: 'Volume' })).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: /open on soundcloud/i })).toHaveAttribute(
+    'href',
+    expect.stringContaining('soundcloud.com')
+  );
+});
