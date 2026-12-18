@@ -579,29 +579,52 @@ h3 {
 .music-vol {
   -webkit-appearance: none;
   appearance: none;
+  --thumb: 14px;
   width: 96px;
-  height: 4px;
+  height: 44px; /* touch target; the visible track is 4px */
   margin: 0 4px 0 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+  touch-action: none; /* dragging the slider shouldn't scroll the page */
+}
+
+.music-vol::-webkit-slider-runnable-track {
+  height: 4px;
   border-radius: 2px;
   background: linear-gradient(to right, var(--pass) var(--fill, 80%), #3a434e var(--fill, 80%));
-  cursor: pointer;
+}
+
+.music-vol::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--pass) var(--fill, 80%), #3a434e var(--fill, 80%));
 }
 
 .music-vol::-webkit-slider-thumb {
   -webkit-appearance: none;
-  width: 14px;
-  height: 14px;
+  width: var(--thumb);
+  height: var(--thumb);
+  margin-top: calc((4px - var(--thumb)) / 2);
   border-radius: 50%;
   background: #fff;
   border: 0;
 }
 
 .music-vol::-moz-range-thumb {
-  width: 14px;
-  height: 14px;
+  width: var(--thumb);
+  height: var(--thumb);
   border-radius: 50%;
   background: #fff;
   border: 0;
+}
+
+/* Touch screens get a bigger thumb and a longer track. */
+@media (pointer: coarse) {
+  .music-vol {
+    --thumb: 20px;
+    width: 112px;
+  }
 }
 
 .music-source {

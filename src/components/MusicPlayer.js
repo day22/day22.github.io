@@ -41,6 +41,10 @@ const bandBins = (sampleRate, binCount) => {
   });
 };
 
+// Ramp time for volume changes on the gain node; short enough to feel instant,
+// long enough to avoid clicks.
+const GAIN_RAMP = 0.015;
+
 const MusicPlayer = ({ src, title, artist = 'Aidan Day', artwork, soundcloudUrl, waveform = [] }) => {
   const audioRef = useRef(null);
   const graphRef = useRef(null); // { ctx, analyser, data, bands }
@@ -56,6 +60,8 @@ const MusicPlayer = ({ src, title, artist = 'Aidan Day', artwork, soundcloudUrl,
   const [duration, setDuration] = useState(0);
   const [volume, setVolume] = useState(80);
   const [muted, setMuted] = useState(false);
+  // Latest volume and mute, read when the audio graph is created mid-session.
+  const levelRef = useRef({ volume: 80, muted: false });
 
   // Metadata can arrive before React attaches the listener (a cached file).
   useEffect(() => {
@@ -66,13 +72,20 @@ const MusicPlayer = ({ src, title, artist = 'Aidan Day', artwork, soundcloudUrl,
     }
   }, []);
 
+  // Volume goes through a Web Audio gain node once one exists: iOS Safari
+  // ignores audio.volume, so the element stays at full volume and the gain
+  // does the work. Without Web Audio, fall back to the element's own controls.
   useEffect(() => {
-    if (audioRef.current) audioRef.current.volume = volume / 100;
-  }, [volume]);
-
-  useEffect(() => {
-    if (audioRef.current) audioRef.current.muted = muted;
-  }, [muted]);
+    levelRef.current = { volume, muted };
+    const audio = audioRef.current;
+    const graph = graphRef.current;
+    if (graph) {
+      graph.gain.gain.setTargetAtTime(muted ? 0 : volume / 100, graph.ctx.currentTime, GAIN_RAMP);
+    } else if (audio) {
+      audio.volume = volume / 100;
+      audio.muted = muted;
+    }
+  }, [volume, muted]);
 
   useEffect(
     () => () => {
@@ -133,16 +146,28 @@ const MusicPlayer = ({ src, title, artist = 'Aidan Day', artwork, soundcloudUrl,
     const Ctx = window.AudioContext || window.webkitAudioContext;
     if (!Ctx) return;
     try {
+      // Let iOS play Web Audio with the ringer switch on silent, like the
+      // audio element itself would (Safari 16.4+; ignored elsewhere).
+      if (navigator.audioSession) navigator.audioSession.type = 'playback';
       const ctx = new Ctx();
       const source = ctx.createMediaElementSource(audio);
       const analyser = ctx.createAnalyser();
       analyser.fftSize = 2048;
       analyser.smoothingTimeConstant = 0.8;
+      // The analyser sits before the gain, so the EQ shows the music at full
+      // level whatever the volume.
+      const gain = ctx.createGain();
+      const { volume: v, muted: m } = levelRef.current;
+      gain.gain.value = m ? 0 : v / 100;
       source.connect(analyser);
-      analyser.connect(ctx.destination);
+      analyser.connect(gain);
+      gain.connect(ctx.destination);
+      audio.volume = 1;
+      audio.muted = false;
       graphRef.current = {
         ctx,
         analyser,
+        gain,
         data: new Uint8Array(analyser.frequencyBinCount),
         bands: bandBins(ctx.sampleRate, analyser.frequencyBinCount),
       };
