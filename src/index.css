@@ -305,8 +305,107 @@ h3 {
 
 .project-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
   gap: 20px;
+}
+
+.project-grid .card p {
+  max-width: 680px;
+}
+
+.card-with-art {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  gap: 32px;
+  align-items: center;
+}
+
+/* The rideable Cranked trail */
+.trail-frame {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #dfeaec;
+}
+
+.trail-frame.is-ready {
+  cursor: grab;
+  touch-action: pan-y; /* sideways drags ride; vertical ones scroll the page */
+  user-select: none;
+}
+
+.trail-frame.is-ready:active {
+  cursor: grabbing;
+}
+
+.trail-frame:focus-visible {
+  outline: 3px solid var(--link);
+  outline-offset: 2px;
+}
+
+.trail-frame img,
+.trail-frame canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.trail-frame canvas {
+  opacity: 0;
+  transition: opacity 0.5s ease;
+}
+
+.trail-frame.is-ready canvas {
+  opacity: 1;
+}
+
+.trail-hint {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  padding: 3px 9px;
+  border-radius: 6px;
+  background: rgba(16, 20, 24, 0.82);
+  color: var(--term-ink);
+  font: 12px/1.5 var(--mono);
+  pointer-events: none;
+}
+
+.trail-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  font: 13px/1.6 var(--mono);
+  color: var(--muted);
+}
+
+.trail-checks li::before {
+  content: '○ ';
+}
+
+.trail-checks .is-passed {
+  color: var(--pass-ink);
+}
+
+.trail-checks .is-passed::before {
+  content: '✓ ';
+}
+
+@media (max-width: 860px) {
+  .card-with-art {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+
+  .trail-frame {
+    aspect-ratio: 4 / 3;
+  }
 }
 
 .about-grid {
@@ -997,6 +1096,84 @@ h3 {
     offset-distance: 100%;
   }
   .about-row.play .drive { animation: illo-drive 2.2s cubic-bezier(0.6, 0, 0.4, 1) both; }
+}
+
+/* The live sky. Each layer shifts with --px/--py (set by useParallax); the
+   farthest moves most, since the cities in front stay still. The slight
+   overscale keeps layer edges out of frame. */
+.pnw {
+  position: relative;
+}
+
+.pnw-layer {
+  transform: translate(calc(var(--px, 0) * var(--depth)), calc(var(--py, 0) * var(--depth) * 0.35))
+    scale(1.06);
+  transform-origin: 300px 270px;
+}
+
+.pnw-layer-sky { --depth: 15px; }
+.pnw-layer-far { --depth: 13px; }
+.pnw-layer-mid { --depth: 8px; }
+.pnw-layer-near { --depth: 3px; }
+
+.pnw-clouds { animation: pnw-drift 40s ease-in-out infinite alternate; }
+.precip-rain { opacity: 0.75; animation: pnw-fall 0.9s linear infinite; }
+.precip-snow { opacity: 0.95; animation: pnw-fall 9s linear infinite; }
+
+.pnw.is-offscreen .pnw-clouds,
+.pnw.is-offscreen .precip {
+  animation-play-state: paused;
+}
+
+@keyframes pnw-drift { from { transform: translateX(-14px); } to { transform: translateX(14px); } }
+@keyframes pnw-fall { to { transform: translate(-78px, 340px); } }
+
+.pnw-now {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  margin: 0;
+  padding: 3px 9px;
+  border-radius: 6px;
+  background: rgba(16, 20, 24, 0.82);
+  color: var(--term-ink);
+  font: 12px/1.5 var(--mono);
+}
+
+.pnw-now a {
+  margin-left: 4px;
+  color: #9aa5b1;
+}
+
+/* On phones the pill would cover the peaks, so it sits under the picture. */
+@media (max-width: 560px) {
+  .pnw-now {
+    position: relative;
+    top: 0;
+    left: 0;
+    margin-top: -1px;
+    padding: 0 10px 10px;
+    border-radius: 0;
+    background: #16191d;
+    font-size: 11px;
+  }
+
+  .pnw-now a {
+    margin-left: 0;
+  }
+}
+
+.pnw-preview {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  font: 12px var(--mono);
+}
+
+.pnw-preview input {
+  flex: 1;
+  min-width: 0;
 }
 
 /* Row 2: the move plays out pass by pass, box to box */

@@ -1,26 +1,166 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import useParallax from '../../hooks/useParallax';
+import { cachedWeather, describeSky, loadWeather, mixHex, portlandClock } from '../../data/portlandSky';
+import SkyPreviewControls, { showSkyPreview } from './SkyPreviewControls';
 
-// Decorative About-section illustration (drawn as inline SVG). Animations live in index.css.
-const PnwIllustration = () => (
+// Decorative About-section illustration (drawn as inline SVG). Animations live
+// in index.css. The sky follows Portland's real time and weather, and the
+// mountains shift with the cursor; the cities and the I-5 drive stay put.
+
+const STARS = Array.from({ length: 46 }, (_, i) => ({
+  x: (i * 137.5 + 23) % 600,
+  y: 8 + ((i * 61.8) % 150),
+  r: i % 7 === 0 ? 1.3 : 0.7,
+}));
+
+// Clouds appear in this order as cover increases.
+const CLOUDS = [
+  { x: 330, y: 62, s: 1 },
+  { x: 60, y: 96, s: 0.8 },
+  { x: 505, y: 82, s: 0.9 },
+  { x: 210, y: 46, s: 1.15 },
+  { x: 415, y: 34, s: 1.25 },
+  { x: 95, y: 40, s: 1.2 },
+];
+
+const DROPS = Array.from({ length: 54 }, (_, i) => ({
+  x: (i * 97.3) % 700,
+  y: (i * 211.7) % 340,
+}));
+
+const Moon = ({ x, y, phase, opacity }) => {
+  // The lit edge is a half circle; the terminator is an ellipse that narrows
+  // toward the quarters. Waxing moons are lit on the right.
+  const r = 13;
+  const waxing = phase < 0.5;
+  const k = Math.cos(phase * 2 * Math.PI);
+  const outer = waxing ? 1 : 0;
+  const inner = (k > 0) === waxing ? 0 : 1;
+  return (
+    <g transform={`translate(${x} ${y})`} opacity={opacity}>
+      <circle r={r} fill="#8fa0bd" opacity="0.22" />
+      <path
+        d={`M0 ${-r} A${r} ${r} 0 0 ${outer} 0 ${r} A${Math.abs(k) * r} ${r} 0 0 ${inner} 0 ${-r} Z`}
+        fill="#f3efdc"
+      />
+    </g>
+  );
+};
+
+const Precipitation = ({ kind, intensity }) => {
+  const drops = DROPS.slice(0, 18 * intensity);
+  // Two stacked copies, so the fall loops without a seam.
+  return (
+    <g className={`precip precip-${kind}`}>
+      {[0, 1].map((copy) => (
+        <g key={copy} transform={`translate(${copy * 78} ${copy * -340})`}>
+          {drops.map((d) =>
+            kind === 'snow' ? (
+              <circle key={d.x} cx={d.x} cy={d.y} r="1.8" fill="#ffffff" />
+            ) : (
+              <path key={d.x} d={`M${d.x} ${d.y} l-3 13`} stroke="#dce8ee" strokeWidth="1.1" />
+            )
+          )}
+        </g>
+      ))}
+    </g>
+  );
+};
+
+// The current minute, and the weather once the scene is close to the screen.
+const usePortlandNow = (ref) => {
+  const [date, setDate] = useState(() => new Date());
+  const [weather, setWeather] = useState(cachedWeather);
+
+  useEffect(() => {
+    let live = true;
+    let near = false;
+    const refresh = () =>
+      loadWeather().then((latest) => {
+        if (live && latest) setWeather(latest);
+      });
+    const timer = setInterval(() => {
+      setDate(new Date());
+      if (near) refresh();
+    }, 60000);
+
+    let observer;
+    if (typeof IntersectionObserver !== 'undefined') {
+      observer = new IntersectionObserver(
+        ([entry]) => {
+          near = entry.isIntersecting;
+          if (near) refresh();
+        },
+        { rootMargin: '600px' }
+      );
+      observer.observe(ref.current);
+    }
+    return () => {
+      live = false;
+      clearInterval(timer);
+      if (observer) observer.disconnect();
+    };
+  }, [ref]);
+
+  return { date, weather };
+};
+
+const PnwIllustration = () => {
+  const ref = useRef(null);
+  const real = usePortlandNow(ref);
+  const [preview, setPreview] = useState(null);
+  const { date, weather } = preview || real;
+  useParallax(ref);
+
+  const sky = describeSky(date, weather);
+  const windows = mixHex('#f1dcae', '#ffd27a', sky.night);
+  const clouds = CLOUDS.slice(0, Math.round(sky.cloud * CLOUDS.length));
+
+  return (
+<div ref={ref} className="pnw">
 <svg viewBox="0 0 600 340" className="illo-svg" aria-hidden="true" focusable="false">
-<rect x="0" y="0" width="600" height="340" fill="#eef1ec"></rect>
-<circle className="fade" style={{ animationDelay: '0.5s' }} cx="528" cy="54" r="20" fill="#f1dcae"></circle>
-<g className="slide" style={{ animationDelay: '0s' }}>
-<path d="M0 266 L0 252 C40 238 80 206 110 172 L134 132 L148 113 L154 121 L166 100 C174 88 186 80 200 78 C212 77 222 79 230 84 L238 89 L245 92 C262 112 284 140 308 168 C332 196 356 222 384 244 L384 266 L0 266 Z" fill="#c4cfd4"></path>
-<path d="M200 78 C212 77 222 79 230 84 L238 89 L245 92 C262 112 284 140 308 168 C332 196 356 222 384 244 L384 258 L236 258 C224 200 212 130 200 78 Z" fill="#b0bfc5"></path>
-<path d="M102 186 L110 172 L134 132 L148 113 L154 121 L166 100 C174 88 186 80 200 78 C212 77 222 79 230 84 L238 89 L245 92 C262 112 284 140 304 164 L296 160 L292 186 L282 168 L276 198 L266 174 L258 194 L250 172 L242 204 L234 176 L226 192 L218 170 L210 200 L200 174 L192 192 L184 168 L176 196 L168 172 L160 190 L152 166 L142 186 L134 168 L124 188 L116 172 Z" fill="#ffffff"></path>
-<path d="M200 78 C212 77 222 79 230 84 L238 89 L245 92 C262 112 284 140 304 164 L296 160 L292 186 L282 168 L276 198 L266 174 L258 194 L250 172 L242 204 L234 176 L226 192 L218 170 L214 150 C210 125 206 100 200 78 Z" fill="#e1e8eb"></path>
-<g fill="#a7b6bc"><path d="M194 96 L186 132 L182 166 L190 134 Z"></path><path d="M224 92 L238 130 L250 168 L241 131 Z"></path><path d="M168 108 L158 142 L150 164 L163 141 Z"></path><path d="M210 88 L213 122 L211 150 L217 121 Z"></path><path d="M148 113 L154 121 L150 128 L144 122 Z"></path><path d="M262 124 L276 150 L284 166 L272 148 Z"></path></g>
-<path d="M330 258 C356 236 380 212 402 182 C418 160 432 136 444 114 C448 106 451 99 454 92 C457 99 460 104 464 110 C474 128 488 150 504 172 C526 202 552 228 584 258 Z" fill="#cbd5d9"></path>
-<path d="M454 92 C457 99 460 104 464 110 C474 128 488 150 504 172 C526 202 552 228 584 258 L470 258 C466 200 460 140 454 92 Z" fill="#b4c3c8"></path>
-<path d="M424 148 C432 136 438 124 444 114 C448 106 451 99 454 92 C457 99 460 104 464 110 C470 120 476 132 484 144 L478 140 L474 160 L468 142 L463 176 L458 146 L452 182 L448 148 L442 168 L438 146 L432 160 Z" fill="#ffffff"></path>
-<path d="M454 92 C457 99 460 104 464 110 C470 120 476 132 484 144 L478 140 L474 160 L468 142 L463 176 L458 146 C457 128 456 110 454 92 Z" fill="#e1e8eb"></path>
-<path d="M454 92 L452 118 L449 134 M454 92 L458 120 L461 140" stroke="#b4c3c8" strokeWidth="1.2" fill="none"></path>
+<defs>
+<linearGradient id="pnw-sky" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stopColor={sky.top}></stop>
+<stop offset="0.72" stopColor={sky.low}></stop>
+</linearGradient>
+</defs>
+<rect x="0" y="0" width="600" height="340" fill="url(#pnw-sky)"></rect>
+<g className="pnw-layer pnw-layer-sky">
+<g opacity={sky.stars} fill="#f3efdc">{STARS.map((s) => <circle key={s.x} cx={s.x} cy={s.y} r={s.r}></circle>)}</g>
+<g className="fade" style={{ animationDelay: '0.5s' }}>
+<g opacity={sky.sun.opacity} fill={sky.sun.color}><circle cx={sky.sun.x} cy={sky.sun.y} r="34" opacity="0.25"></circle><circle cx={sky.sun.x} cy={sky.sun.y} r="20"></circle></g>
+<Moon {...sky.moon} />
 </g>
-<path className="slide" style={{ animationDelay: '0.14s' }} d="M0 262 L50 238 L100 248 L160 218 L220 244 L280 228 L330 248 L390 224 L450 242 L520 218 L600 244 L600 340 L0 340 Z" fill="#a8babe"></path>
+<g className="fade" style={{ animationDelay: '0.5s' }}>
+<g className="pnw-clouds" fill={sky.cloudColor} opacity="0.85">
+{clouds.map((c) => <path key={c.x} transform={`translate(${c.x} ${c.y}) scale(${c.s})`} d="M-46 12 C-58 12 -58 -3 -44 -4 C-42 -17 -24 -20 -16 -11 C-8 -26 16 -24 19 -8 C32 -14 44 -4 40 3 C52 3 52 12 42 12 Z"></path>)}
+</g>
+</g>
+</g>
+<g className="pnw-layer pnw-layer-far">
+<g className="slide" style={{ animationDelay: '0s' }}>
+<path d="M0 266 L0 252 C40 238 80 206 110 172 L134 132 L148 113 L154 121 L166 100 C174 88 186 80 200 78 C212 77 222 79 230 84 L238 89 L245 92 C262 112 284 140 308 168 C332 196 356 222 384 244 L384 266 L0 266 Z" fill={sky.lit('#c4cfd4')}></path>
+<path d="M200 78 C212 77 222 79 230 84 L238 89 L245 92 C262 112 284 140 308 168 C332 196 356 222 384 244 L384 258 L236 258 C224 200 212 130 200 78 Z" fill={sky.lit('#b0bfc5')}></path>
+<path d="M102 186 L110 172 L134 132 L148 113 L154 121 L166 100 C174 88 186 80 200 78 C212 77 222 79 230 84 L238 89 L245 92 C262 112 284 140 304 164 L296 160 L292 186 L282 168 L276 198 L266 174 L258 194 L250 172 L242 204 L234 176 L226 192 L218 170 L210 200 L200 174 L192 192 L184 168 L176 196 L168 172 L160 190 L152 166 L142 186 L134 168 L124 188 L116 172 Z" fill={sky.lit('#ffffff')}></path>
+<path d="M200 78 C212 77 222 79 230 84 L238 89 L245 92 C262 112 284 140 304 164 L296 160 L292 186 L282 168 L276 198 L266 174 L258 194 L250 172 L242 204 L234 176 L226 192 L218 170 L214 150 C210 125 206 100 200 78 Z" fill={sky.lit('#e1e8eb')}></path>
+<g fill={sky.lit('#a7b6bc')}><path d="M194 96 L186 132 L182 166 L190 134 Z"></path><path d="M224 92 L238 130 L250 168 L241 131 Z"></path><path d="M168 108 L158 142 L150 164 L163 141 Z"></path><path d="M210 88 L213 122 L211 150 L217 121 Z"></path><path d="M148 113 L154 121 L150 128 L144 122 Z"></path><path d="M262 124 L276 150 L284 166 L272 148 Z"></path></g>
+<path d="M330 258 C356 236 380 212 402 182 C418 160 432 136 444 114 C448 106 451 99 454 92 C457 99 460 104 464 110 C474 128 488 150 504 172 C526 202 552 228 584 258 Z" fill={sky.lit('#cbd5d9')}></path>
+<path d="M454 92 C457 99 460 104 464 110 C474 128 488 150 504 172 C526 202 552 228 584 258 L470 258 C466 200 460 140 454 92 Z" fill={sky.lit('#b4c3c8')}></path>
+<path d="M424 148 C432 136 438 124 444 114 C448 106 451 99 454 92 C457 99 460 104 464 110 C470 120 476 132 484 144 L478 140 L474 160 L468 142 L463 176 L458 146 L452 182 L448 148 L442 168 L438 146 L432 160 Z" fill={sky.lit('#ffffff')}></path>
+<path d="M454 92 C457 99 460 104 464 110 C470 120 476 132 484 144 L478 140 L474 160 L468 142 L463 176 L458 146 C457 128 456 110 454 92 Z" fill={sky.lit('#e1e8eb')}></path>
+<path d="M454 92 L452 118 L449 134 M454 92 L458 120 L461 140" stroke={sky.lit('#b4c3c8')} strokeWidth="1.2" fill="none"></path>
+</g>
+</g>
+<rect x="0" y="0" width="600" height="300" fill={sky.low} opacity={sky.haze}></rect>
+<g className="pnw-layer pnw-layer-mid">
+<path className="slide" style={{ animationDelay: '0.14s' }} d="M0 262 L50 238 L100 248 L160 218 L220 244 L280 228 L330 248 L390 224 L450 242 L520 218 L600 244 L600 340 L0 340 Z" fill={sky.lit('#a8babe')}></path>
+</g>
+<g className="pnw-layer pnw-layer-near">
 <g className="slide" style={{ animationDelay: '0.28s' }}>
-<path d="M0 290 L80 271 L170 284 L260 266 L340 284 L430 269 L520 281 L600 268 L600 340 L0 340 Z" fill="#7b9195"></path>
-<g fill="#55696d"><path d="M262 284 L268 262 L274 284 Z"></path><path d="M276 286 L281 268 L286 286 Z"></path><path d="M300 288 L306 266 L312 288 Z"></path><path d="M318 288 L322 272 L326 288 Z"></path><path d="M340 290 L345 274 L350 290 Z"></path><path d="M356 288 L360 276 L364 288 Z"></path><path d="M14 292 L20 274 L26 292 Z"></path></g>
+<path d="M0 290 L80 271 L170 284 L260 266 L340 284 L430 269 L520 281 L600 268 L600 340 L0 340 Z" fill={sky.lit('#7b9195')}></path>
+<g fill={sky.lit('#55696d')}><path d="M262 284 L268 262 L274 284 Z"></path><path d="M276 286 L281 268 L286 286 Z"></path><path d="M300 288 L306 266 L312 288 Z"></path><path d="M318 288 L322 272 L326 288 Z"></path><path d="M340 290 L345 274 L350 290 Z"></path><path d="M356 288 L360 276 L364 288 Z"></path><path d="M14 292 L20 274 L26 292 Z"></path></g>
+</g>
 </g>
 <path className="draw" style={{ animationDelay: '1.9s' }} d="M226 298 C 258 301, 286 286, 312 289 S 356 301, 388 296" pathLength="1" stroke="#3fb950" strokeWidth="2.5" strokeLinecap="round" fill="none"></path>
 <g className="drive" style={{ animationDelay: '1.9s' }}>
@@ -47,10 +187,13 @@ const PnwIllustration = () => (
 <path d="M51 181 C55 179.6 58.2 178.8 59 176.2 L65 176.2 C65.8 178.8 69 179.6 73 181 Z"></path>
 <path d="M60.2 176.4 L60.6 173.4 L61.4 172.8 L61.8 161 L62.2 161 L62.6 172.8 L63.4 173.4 L63.8 176.4 Z"></path>
 </g>
-<g className="rise" style={{ animationDelay: '0.95s' }} fill="#24302f"><circle cx="10" cy="294" r="12"></circle><circle cx="28" cy="297" r="10"></circle><circle cx="84" cy="297" r="9"></circle><circle cx="44" cy="299" r="7"></circle></g>
-<g className="fade" style={{ animationDelay: '1.7s' }} fill="#f1dcae"><rect x="156" y="236" width="2" height="2"></rect><rect x="166" y="252" width="2" height="2"></rect><rect x="158" y="270" width="2" height="2"></rect><rect x="160" y="214" width="2" height="2"></rect><rect x="168" y="284" width="2" height="2"></rect><rect x="182" y="256" width="2" height="2"></rect><rect x="96" y="268" width="2" height="2"></rect><rect x="53.3" y="182.2" width="2.2" height="1.3"></rect><rect x="57.1" y="182.2" width="2.2" height="1.3"></rect><rect x="60.9" y="182.2" width="2.2" height="1.3"></rect><rect x="64.7" y="182.2" width="2.2" height="1.3"></rect><rect x="68.5" y="182.2" width="2.2" height="1.3"></rect></g>
+<g className="rise" style={{ animationDelay: '0.95s' }} fill={sky.lit('#24302f')}><circle cx="10" cy="294" r="12"></circle><circle cx="28" cy="297" r="10"></circle><circle cx="84" cy="297" r="9"></circle><circle cx="44" cy="299" r="7"></circle></g>
+<g className="fade" style={{ animationDelay: '1.7s' }} fill={windows}><rect x="156" y="236" width="2" height="2"></rect><rect x="166" y="252" width="2" height="2"></rect><rect x="158" y="270" width="2" height="2"></rect><rect x="160" y="214" width="2" height="2"></rect><rect x="168" y="284" width="2" height="2"></rect><rect x="182" y="256" width="2" height="2"></rect><rect x="96" y="268" width="2" height="2"></rect><rect x="53.3" y="182.2" width="2.2" height="1.3"></rect><rect x="57.1" y="182.2" width="2.2" height="1.3"></rect><rect x="60.9" y="182.2" width="2.2" height="1.3"></rect><rect x="64.7" y="182.2" width="2.2" height="1.3"></rect><rect x="68.5" y="182.2" width="2.2" height="1.3"></rect></g>
+<g opacity={sky.night} fill={windows}><rect x="96" y="260" width="2" height="2"></rect><rect x="100" y="276" width="2" height="2"></rect><rect x="112" y="272" width="2" height="2"></rect><rect x="118" y="284" width="2" height="2"></rect><rect x="183" y="246" width="2" height="2"></rect><rect x="187" y="270" width="2" height="2"></rect><rect x="156" y="222" width="2" height="2"></rect><rect x="168" y="240" width="2" height="2"></rect><rect x="212" y="282" width="2" height="2"></rect><rect x="219" y="290" width="2" height="2"></rect></g>
 <rect className="rise" style={{ animationDelay: '3.05s' }} x="384" y="274" width="14" height="26" fill="#16191d"></rect><g className="rise" style={{ animationDelay: '3.12s' }}><path d="M401 300 L401 250 L414 250 L414 300 Z" fill="#16191d"></path><path d="M400 251 L407.5 234 L415 251 Z" fill="#3a6a86"></path><rect x="407" y="229" width="1.2" height="6" fill="#16191d"></rect></g><rect className="rise" style={{ animationDelay: '3.19s' }} x="418" y="228" width="18" height="72" fill="#16191d"></rect><g className="rise" style={{ animationDelay: '3.26s' }}><path d="M440 300 L440 227 L452 222 L452 300 Z" fill="#cf8378"></path><path d="M452 222 L460 227 L460 300 L452 300 Z" fill="#a95f56"></path></g><rect className="rise" style={{ animationDelay: '3.33s' }} x="464" y="256" width="14" height="44" fill="#16191d"></rect><rect className="rise" style={{ animationDelay: '3.40s' }} x="481" y="266" width="12" height="34" fill="#16191d"></rect><g className="rise" style={{ animationDelay: '3.55s' }}><path d="M538 258.6 L538 292 M543 264.0 L543 292 M548 267.9 L548 292 M553 270.2 L553 292 M558 271.0 L558 292 M563 270.2 L563 292 M568 267.9 L568 292 M573 264.0 L573 292 M578 258.6 L578 292 M520 281 L520 292 M525 281 L525 292" stroke="#4f8a78" strokeWidth="0.7" fill="none"></path><path d="M514 284 Q522 270 532 250 Q558.0 292 584 250 Q593 266 600 274" stroke="#4f8a78" strokeWidth="1.6" fill="none"></path><rect x="512" y="291" width="88" height="3" fill="#4f8a78"></rect><path d="M527.5 300 L527.5 254 L529.5 249 L532 243 L534.5 249 L536.5 254 L536.5 300 Z" fill="#4f8a78"></path><path d="M530.2 292 L530.2 263 L532 258 L533.8 263 L533.8 292 Z" fill="#7b9195"></path><path d="M530.4 272 L533.6 272" stroke="#4f8a78" strokeWidth="1.2"></path><path d="M579.5 300 L579.5 254 L581.5 249 L584 243 L586.5 249 L588.5 254 L588.5 300 Z" fill="#4f8a78"></path><path d="M582.2 292 L582.2 263 L584 258 L585.8 263 L585.8 292 Z" fill="#7b9195"></path><path d="M582.4 272 L585.6 272" stroke="#4f8a78" strokeWidth="1.2"></path><path d="M529.5 249 L532 229 L534.5 249 Z M581.5 249 L584 229 L586.5 249 Z" fill="#4f8a78"></path><circle cx="532" cy="229" r="0.8" fill="#4f8a78"></circle><circle cx="584" cy="229" r="0.8" fill="#4f8a78"></circle></g><rect className="rise" style={{ animationDelay: '3.46s' }} x="496" y="278" width="18" height="22" fill="#16191d"></rect>
-<g className="fade" style={{ animationDelay: '3.8s' }} fill="#f1dcae"><rect x="422" y="240" width="2" height="2"></rect><rect x="429" y="258" width="2" height="2"></rect><rect x="422" y="276" width="2" height="2"></rect><rect x="468" y="266" width="2" height="2"></rect><rect x="406" y="262" width="2" height="2"></rect></g>
+<g className="fade" style={{ animationDelay: '3.8s' }} fill={windows}><rect x="422" y="240" width="2" height="2"></rect><rect x="429" y="258" width="2" height="2"></rect><rect x="422" y="276" width="2" height="2"></rect><rect x="468" y="266" width="2" height="2"></rect><rect x="406" y="262" width="2" height="2"></rect></g>
+<g className="fade" style={{ animationDelay: '3.8s' }}><g opacity={sky.night} fill={windows}><rect x="388" y="282" width="2" height="2"></rect><rect x="410" y="276" width="2" height="2"></rect><rect x="429" y="236" width="2" height="2"></rect><rect x="425" y="266" width="2" height="2"></rect><rect x="431" y="286" width="2" height="2"></rect><rect x="444" y="240" width="2" height="2"></rect><rect x="448" y="262" width="2" height="2"></rect><rect x="472" y="280" width="2" height="2"></rect><rect x="485" y="274" width="2" height="2"></rect><rect x="502" y="286" width="2" height="2"></rect></g></g>
+{sky.precipitation && <Precipitation kind={sky.precipitation} intensity={sky.intensity} />}
 <g className="slide" style={{ animationDelay: '0.3s' }}>
 <rect x="0" y="300" width="600" height="40" fill="#16191d"></rect>
 </g>
@@ -58,6 +201,19 @@ const PnwIllustration = () => (
 <text className="fade illo-mono" style={{ animationDelay: '3.7s', fontSize: 12 }}  x="576" y="325" textAnchor="end" fill="#d7dee6">PDX · home, 8 yrs</text>
 <text className="fade illo-mono" style={{ animationDelay: '4.0s', fontSize: 12, fontWeight: 700 }}  x="300" y="325" textAnchor="middle" fill="#3fb950">I-5 · 174 mi ✓</text>
 </svg>
-);
+<p className="pnw-now">
+  Portland now: {portlandClock(date)}
+  {weather && (
+    <>
+      , {weather.label}
+      {weather.temperature !== null && ` ${Math.round(weather.temperature)}°F`}{' '}
+      <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>
+    </>
+  )}
+</p>
+{showSkyPreview && <SkyPreviewControls onChange={setPreview} />}
+</div>
+  );
+};
 
 export default PnwIllustration;

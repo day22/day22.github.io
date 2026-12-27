@@ -51,3 +51,9 @@ test('illustrates the first three About paragraphs as alternating rows', () => {
   });
   expect(screen.getAllByRole('button', { name: /replay/i })).toHaveLength(2);
 });
+
+test('shows the still trail picture when the 3D ride cannot run', () => {
+  render(<App />);
+  expect(screen.getByAltText(/mountain biker on a low-poly downhill trail/i)).toBeInTheDocument();
+  expect(screen.queryByRole('slider', { name: /ride the trail/i })).not.toBeInTheDocument();
+});
