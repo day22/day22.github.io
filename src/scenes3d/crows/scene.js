@@ -5,7 +5,8 @@ import { modelShader } from '../shared/model';
 import { createStage, isSmall } from '../shared/stage';
 import { crowModel } from '../shared/wings';
 import { buildCity } from './city';
-import { MIST, RIVER, SKY, SUN, SURFACE } from './sky';
+import { flight } from './flight';
+import { MIST, RIVER, sky, SUN, SURFACE } from './sky';
 
 export const createScene = (canvas, options = {}) => {
   // Made on first use, so a browser without WebGL never gets that far.
@@ -13,32 +14,32 @@ export const createScene = (canvas, options = {}) => {
   const city = () => (made = made || buildCity(isSmall()));
   return createStage(canvas, options, {
     sun: SUN,
-    sky: SKY,
+    sky: sky(isSmall()),
     mist: MIST,
     exposure: 1.5,
     grade: 'c = pow(max(c, 0.0), vec3(1.06, 1.08, 1.02));',
-    shade: 1.4,
+    shade: 2.2,
     orbit: {
-      target: new THREE.Vector3(0, 0.315, -0.25),
-      turn: 0.03,
-      rise: 0.03,
-      distance: 1.75,
-      floor: 0.2,
-      narrow: 0.32,
+      target: new THREE.Vector3(isSmall() ? 0.34 : 0.06, 0.36, -0.4),
+      turn: 0,
+      rise: 0.115,
+      distance: 1.9,
+      floor: 0.3,
+      narrow: 0.5,
       fov: 38,
-      drift: 0.06,
-      // The city is a view across the water, so you swing around it, not behind.
-      limits: { rise: [-0.08, 0.75], zoom: [0.45, 1.15], turn: 0.85 },
+      drift: 0.05,
+      // The hills and the city are a view, so you swing around it, not behind.
+      limits: { rise: [0.02, 0.8], zoom: [0.5, 1.15], turn: 0.5 },
     },
     build({ paint, keep }) {
       const water = new THREE.Mesh(
-        keep(new THREE.PlaneGeometry(14, 1.25).rotateX(-Math.PI / 2).translate(0, 0, -0.2)),
+        keep(new THREE.PlaneGeometry(16, 44).rotateX(-Math.PI / 2).translate(0, 0, -17)),
         paint({ vertex: RIVER.vertex, fragment: RIVER.fragment(MIRROR) })
       );
       return { solids: [new THREE.Mesh(keep(city().model.build()), paint(modelShader(SURFACE)))], water };
     },
-    flock: (small) => createFlock(small ? 3600 : 6500, { halfWidth: small ? 0.6 : 0.9, top: 0.72, solid: true }, () => city().perches),
-    warmUp: 14,
+    flock: (small) => createFlock(small ? 3600 : 6500, flight(small), () => city().perches),
+    warmUp: 20,
     birds: {
       size: 0.0108, model: crowModel(5), beat: [8, 4], roll: 0.3, perch: true, gloss: 0.12,
       color: 'vec3(0.018, 0.017, 0.024)', glow: 'vec3(0.004, 0.002, 0.002)',

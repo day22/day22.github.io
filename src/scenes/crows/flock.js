@@ -57,7 +57,10 @@ export function createFlock(count, room, perchesFor, random = Math.random) {
   }
 
   // Three rivers of birds, each a bend from off screen to the city.
-  const rivers = [
+  // A room can bring its own, for crows on their way somewhere: they then all
+  // cross to `room.roost`, circle there, and carry on past it when they leave.
+  const { roost } = room;
+  const rivers = room.rivers || [
     { from: [1, 0.62, 0.75], bend: [0.3, 0.72, 0.4], to: [-0.2, 0.42, 0.25] },
     { from: [-1, 0.5, 0.5], bend: [-0.35, 0.78, 0.15], to: [0.25, 0.45, 0.35] },
     { from: [1, 0.34, 0.1], bend: [0.45, 0.4, 0.3], to: [0.05, 0.56, 0.1] },
@@ -68,7 +71,7 @@ export function createFlock(count, room, perchesFor, random = Math.random) {
     const a = (1 - s) * (1 - s);
     const b = 2 * s * (1 - s);
     const c = s * s;
-    const sky = Math.min(1.5, bounds.top / 0.69);
+    const sky = roost ? 1 : Math.min(1.5, bounds.top / 0.69);
     spot[0] = path.from[0] * reach * a + path.bend[0] * b + path.to[0] * c;
     spot[1] = (path.from[1] * a + path.bend[1] * b + path.to[1] * c) * sky;
     spot[2] = path.from[2] * a + path.bend[2] * b + path.to[2] * c;
@@ -158,9 +161,10 @@ export function createFlock(count, room, perchesFor, random = Math.random) {
     }
     if (alarm && time - alarm.at > 2.5) alarm = null;
 
-    const midX = Math.sin(t * 0.13) * Math.min(0.42, bounds.halfWidth * 0.5);
-    const midY = Math.min(0.5, bounds.top * 0.62) + Math.sin(t * 0.19 + 1) * 0.05;
-    const reach = Math.min(0.36, bounds.halfWidth * 0.46);
+    const midX = roost ? roost.x + Math.sin(t * 0.13) * 0.12 : Math.sin(t * 0.13) * Math.min(0.42, bounds.halfWidth * 0.5);
+    const midY = (roost ? roost.y : Math.min(0.5, bounds.top * 0.62)) + Math.sin(t * 0.19 + 1) * 0.05;
+    const midZ = roost ? roost.z : 0.22;
+    const reach = roost ? roost.reach : Math.min(0.36, bounds.halfWidth * 0.46);
     let sumX = 0;
     let flying = 0;
 
@@ -221,7 +225,7 @@ export function createFlock(count, room, perchesFor, random = Math.random) {
         }
       } else if (role[i] === MILL) {
         const cx = x - midX;
-        const cz = z - 0.22;
+        const cz = z - midZ;
         const r = Math.sqrt(cx * cx + cz * cz) + 1e-4;
         const turn = own > 0.12 ? 1 : -1;
         const inward = Math.max(-0.2, Math.min(0.2, (reach * (0.35 + own * 0.75) - r) * 0.8));
@@ -263,9 +267,9 @@ export function createFlock(count, room, perchesFor, random = Math.random) {
         }
       } else {
         // Leaving low over the river, off whichever side is closer.
-        const way = x + (own - 0.5) * 0.5 > 0 ? 1 : -1;
+        const way = roost || x + (own - 0.5) * 0.5 > 0 ? 1 : -1;
         wx = way * CRUISE * 1.25;
-        wy = (0.3 + own * 0.3 - y) * 0.4 + sin(t * 0.8 + own * 5) * 0.03;
+        wy = ((roost ? roost.y + 0.1 : 0.3) + own * 0.3 - y) * 0.4 + sin(t * 0.8 + own * 5) * 0.03;
         wz = (0.3 - z) * 0.2;
         if (Math.abs(x) > bounds.halfWidth * 1.3 + 0.12) {
           arrive(i, 0);
