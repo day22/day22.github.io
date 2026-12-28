@@ -1,5 +1,6 @@
-// The researcher on the trail: a modern rain jacket under a rubber caveman
-// mask, the one the University of Washington's crows learned to hate.
+// The researcher on the trail, in a rain jacket and a rubber Dick Cheney mask.
+// The University of Washington's crow study used one too, as the harmless face:
+// its crows held their grudge against a caveman. These crows are less fair.
 // createWalker() decides what they do; paintWalker() draws it.
 
 export const TALL = 0.21; // height in scene units
@@ -282,13 +283,15 @@ export function paintWalker(g, w) {
   const wobble = Math.sin(w.phase * 2) * 0.03 * going;
   line([[chestX + 0.005, chestY + 0.05], [headX - 0.01, headY - 0.04]], 0.075, '#cf9670');
   oval(headX - 0.005, headY + 0.01, 0.105, 0.125, '#e9b48c');
-  oval(headX - 0.035, headY + 0.07, 0.095, 0.08, '#d9a441');
+  oval(headX - 0.035, headY + 0.07, 0.095, 0.08, '#8a4a22');
+  // Their own hair, sticking out below the mask
+  blob([[headX - 0.05, headY - 0.02], [headX - 0.17, headY - 0.05], [headX - 0.2, headY - 0.13], [headX - 0.15, headY - 0.115], [headX - 0.13, headY - 0.165], [headX - 0.085, headY - 0.125], [headX - 0.03, headY - 0.14]], '#8a4a22');
   g.save();
   g.translate(headX, headY - 0.02);
   g.rotate(-w.mask - w.crouch * 0.25 + wobble + w.fist * 0.12 - w.pant * 0.3);
   g.translate(w.mask * 0.06, Math.abs(w.mask) * 0.05);
   g.scale(1.14, 1.14);
-  paintMask({ g, blob, oval, line, shout: Math.max(run, w.shock, w.fist), t });
+  paintMask({ g, blob, oval, line, shout: Math.max(run, w.shock, w.fist) });
   g.restore();
 
   if (!behind) arm(Math.PI, true, '#f6bd48');
@@ -325,39 +328,69 @@ export function paintWalker(g, w) {
   }
 }
 
-// Rubber caveman, facing right: shaggy hair and beard, one great eyebrow, a
-// potato of a nose, and an underbite.
-function paintMask({ g, blob, oval, line, shout, t }) {
-  const flop = Math.sin(t * 9) * 0.008 * (0.3 + shout);
+// A rubber Dick Cheney, facing right: bald on top, white hair at the sides,
+// rimless glasses, and a smile that only goes up at one corner.
+function paintMask({ g, blob, oval, line, shout }) {
+  // The head, with a heavy jaw
   blob(
     [
-      [-0.15, -0.09], [-0.2, 0.0], [-0.175, 0.03], [-0.205, 0.1], [-0.155, 0.12], [-0.15, 0.2], [-0.08, 0.185 + flop],
-      [-0.03, 0.245], [0.03, 0.2], [0.09, 0.225 + flop], [0.115, 0.165], [0.165, 0.14], [0.12, 0.05], [0.0, -0.08],
+      [-0.13, -0.08], [-0.155, 0.05], [-0.13, 0.17], [-0.03, 0.235], [0.075, 0.215], [0.135, 0.13], [0.145, 0.03],
+      [0.155, -0.07], [0.12, -0.155], [0.03, -0.175], [-0.07, -0.145],
     ],
-    '#4a2a1c'
+    '#f0bd9f'
   );
-  // A bone in the hair, so nobody takes it for a real beard.
-  line([[-0.12, 0.13], [0.03, 0.225]], 0.026, '#f7ecd0');
-  [[-0.132, 0.137], [-0.118, 0.115], [0.026, 0.24], [0.044, 0.216]].forEach(([x, y]) => oval(x, y, 0.02, 0.02, '#f7ecd0'));
-  blob([[-0.075, -0.09], [-0.09, 0.05], [-0.03, 0.14], [0.08, 0.145], [0.145, 0.09], [0.14, -0.03], [0.09, -0.12]], '#c98c62');
-  oval(-0.085, 0.005, 0.03, 0.042, '#b87950');
-  // Beard and mouth
+  // Jowl and the shade under it
+  blob([[-0.08, -0.06], [-0.01, -0.1], [0.05, -0.15], [0.11, -0.155], [0.03, -0.18], [-0.07, -0.15], [-0.12, -0.08]], '#dc9f82');
+  // The cut edge of the rubber
+  line([[-0.13, -0.085], [-0.07, -0.148], [0.03, -0.178], [0.105, -0.162]], 0.014, '#b5735a');
+  // Shine on the crown
+  oval(0.035, 0.18, 0.045, 0.017, '#fbdcc8', -0.25);
+  // White hair around the back and sides
   blob(
-    [[-0.095, -0.0], [-0.06, -0.055], [0.03, -0.045], [0.12, -0.05], [0.15, -0.09], [0.12, -0.15], [0.07, -0.145], [0.035, -0.19 + flop], [-0.02, -0.16], [-0.07, -0.165 - flop], [-0.1, -0.09]],
-    '#5b3423'
+    [
+      [-0.055, 0.06], [-0.06, 0.12], [-0.095, 0.165], [-0.15, 0.17], [-0.19, 0.1], [-0.19, 0.0], [-0.16, -0.075],
+      [-0.115, -0.07], [-0.1, 0.0],
+    ],
+    '#f3f1ea'
   );
-  const open = 0.018 + shout * 0.03;
-  oval(0.075, -0.083, 0.052, open, '#3a1512');
-  g.fillStyle = '#fdf3d6';
-  g.fillRect(0.04, -0.083 - open * 0.8, 0.022, open * 0.9);
-  g.fillRect(0.085, -0.083 - open * 0.8, 0.02, open * 0.75);
-  // Eyes, wide open
-  const wide = 1 + shout * 0.35;
-  [[0.035, 0.05], [0.112, 0.05]].forEach(([x, y]) => {
-    oval(x, y, 0.027 * wide, 0.027 * wide, '#fffaf0');
-    oval(x + 0.008, y + shout * 0.007, 0.0115, 0.0115, '#1d1414');
+  line([[-0.15, 0.125], [-0.165, 0.05], [-0.145, -0.03]], 0.01, '#cfcfcb');
+  line([[-0.105, 0.125], [-0.12, 0.065]], 0.01, '#cfcfcb');
+  // Ear
+  oval(-0.075, 0.0, 0.029, 0.044, '#e3a688');
+  oval(-0.072, 0.0, 0.014, 0.026, '#c98a6d');
+
+  // Eyes behind rimless glasses
+  const wide = 1 + shout * 0.45;
+  [[0.028, 0.05], [0.115, 0.05]].forEach(([x, y]) => {
+    oval(x, y, 0.024, 0.017 * wide, '#fffdf6');
+    oval(x + 0.007, y + shout * 0.004, 0.0105, 0.0105, '#2b3b52');
+    g.fillStyle = 'rgba(214, 236, 246, 0.34)';
+    g.strokeStyle = '#6d7480';
+    g.lineWidth = 0.0075;
+    g.beginPath();
+    g.ellipse(x, y - 0.004, 0.039, 0.033, 0, 0, Math.PI * 2);
+    g.fill();
+    g.stroke();
   });
-  line([[-0.012, 0.088 + shout * 0.02], [0.065, 0.082 + shout * 0.012], [0.15, 0.092 + shout * 0.02]], 0.044, '#3d2116');
-  oval(0.098, -0.004, 0.045, 0.036, '#dca077');
-  oval(0.11, -0.016, 0.01, 0.008, '#7c472f');
+  line([[-0.011, 0.05], [-0.075, 0.035]], 0.0085, '#6d7480');
+  // Pale brows, one lower than the other
+  line([[-0.005, 0.099 + shout * 0.018], [0.055, 0.1 + shout * 0.012]], 0.017, '#d9d5ca');
+  line([[0.092, 0.092 + shout * 0.012], [0.142, 0.1 + shout * 0.018]], 0.017, '#d9d5ca');
+  // Nose, and the crease beside it
+  oval(0.088, -0.012, 0.031, 0.027, '#e5a386');
+  line([[0.05, -0.02], [0.028, -0.06]], 0.008, '#cc8d70');
+
+  // The half smile, which opens into a yell
+  if (shout > 0.3) {
+    oval(0.075, -0.088, 0.045, 0.014 + shout * 0.024, '#5a1f1f', 0.12);
+    g.fillStyle = '#fffaf0';
+    g.fillRect(0.045, -0.08 + shout * 0.008, 0.06, 0.012);
+  } else {
+    g.strokeStyle = '#8f4a3c';
+    g.lineWidth = 0.013;
+    g.beginPath();
+    g.moveTo(0.022, -0.068);
+    g.quadraticCurveTo(0.055, -0.1, 0.13, -0.09);
+    g.stroke();
+  }
 }
