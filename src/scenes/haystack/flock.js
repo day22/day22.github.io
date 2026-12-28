@@ -1,23 +1,16 @@
-// The flock as a liquid. Tens of thousands of birds are too many to compare
-// with each other, so each frame they are poured into a coarse 3D grid, and
-// every bird steers by the crowd in the cells around it: match its heading,
+import { createCrowd, sin } from '../shared/crowd';
+
+// The flock as a liquid. Every bird steers by the crowd around it: match its heading,
 // close up where it is thin, spread where it is packed. That is what makes the
 // flock fold, stretch and split the way a real murmuration does.
 //
 // Units: x is 0 at the middle of the picture, y is height above the horizon,
 // z is depth (positive is further out to sea).
 
-const CELL = 0.075;
 const FLOOR = 0.1; // lowest height the birds are happy at
 const CRUISE = 0.29; // units per second
 const MAX_STEP = 1 / 30;
 const DEPTH = 0.55;
-
-// A sine table: the flock asks for a quarter of a million sines a frame.
-const WAVES = 4096;
-const TABLE = Float32Array.from({ length: WAVES }, (_, i) => Math.sin((i / WAVES) * Math.PI * 2));
-const TO_TABLE = WAVES / (Math.PI * 2);
-const sin = (a) => TABLE[(a * TO_TABLE) & (WAVES - 1)];
 
 export function createFlock(count, { halfWidth, top }, random = Math.random) {
   const pos = new Float32Array(count * 3);
@@ -26,17 +19,12 @@ export function createFlock(count, { halfWidth, top }, random = Math.random) {
   const trait = new Float32Array(count);
 
   const bounds = { halfWidth, top };
-  let nx = 0;
-  let ny = 0;
-  const nz = Math.ceil((DEPTH * 2 + 0.4) / CELL) + 2;
-  let grid; // four numbers a cell: birds, then their summed velocity
+  let crowd;
   let active = count;
   let time = random() * 100;
 
   const allocate = () => {
-    nx = Math.ceil((bounds.halfWidth * 2 + 1) / CELL) + 2;
-    ny = Math.ceil((bounds.top + 0.6) / CELL) + 2;
-    grid = new Float32Array(nx * ny * nz * 4);
+    crowd = createCrowd({ ...bounds, depth: DEPTH });
   };
   allocate();
 
@@ -85,46 +73,8 @@ export function createFlock(count, { halfWidth, top }, random = Math.random) {
     time += dt;
     moveLobes();
 
-    const ox = bounds.halfWidth + 0.5;
-    const oy = 0.2;
-    const oz = DEPTH + 0.2;
-    const row = nx * 4;
-    const slab = nx * ny * 4;
-    const g = grid;
-    const maxX = nx - 2.001;
-    const maxY = ny - 2.001;
-    const maxZ = nz - 2.001;
-    g.fill(0);
-
-    for (let i = 0, j = 0; i < active; i += 1, j += 3) {
-      const gx = Math.min(maxX, Math.max(0, (pos[j] + ox) / CELL));
-      const gy = Math.min(maxY, Math.max(0, (pos[j + 1] + oy) / CELL));
-      const gz = Math.min(maxZ, Math.max(0, (pos[j + 2] + oz) / CELL));
-      const ix = gx | 0;
-      const iy = gy | 0;
-      const iz = gz | 0;
-      const fx = gx - ix;
-      const fy = gy - iy;
-      const fz = gz - iz;
-      const base = ix * 4 + iy * row + iz * slab;
-      const ux = vel[j];
-      const uy = vel[j + 1];
-      const uz = vel[j + 2];
-      for (let c = 0; c < 4; c += 1) {
-        const w = (c & 1 ? fy : 1 - fy) * (c & 2 ? fz : 1 - fz);
-        const k = base + (c & 1 ? row : 0) + (c & 2 ? slab : 0);
-        const w1 = w * fx;
-        const w0 = w - w1;
-        g[k] += w0;
-        g[k + 1] += w0 * ux;
-        g[k + 2] += w0 * uy;
-        g[k + 3] += w0 * uz;
-        g[k + 4] += w1;
-        g[k + 5] += w1 * ux;
-        g[k + 6] += w1 * uy;
-        g[k + 7] += w1 * uz;
-      }
-    }
+    crowd.gather(pos, vel, active);
+    const { near: felt } = crowd;
 
     // Comfortable crowding scales with the flock, so any count looks alike.
     const packed = active / 210;
@@ -147,54 +97,21 @@ export function createFlock(count, { halfWidth, top }, random = Math.random) {
       let vz = vel[j + 2];
       const own = trait[i];
 
-      const gx = Math.min(maxX, Math.max(0, (x + ox) / CELL));
-      const gy = Math.min(maxY, Math.max(0, (y + oy) / CELL));
-      const gz = Math.min(maxZ, Math.max(0, (z + oz) / CELL));
-      const ix = gx | 0;
-      const iy = gy | 0;
-      const iz = gz | 0;
-      const fx = gx - ix;
-      const fy = gy - iy;
-      const fz = gz - iz;
-      const base = ix * 4 + iy * row + iz * slab;
-      let m = 0;
-      let ux = 0;
-      let uy = 0;
-      let uz = 0;
-      let dx = 0;
-      let dy = 0;
-      let dz = 0;
-      for (let c = 0; c < 4; c += 1) {
-        const wy = c & 1 ? fy : 1 - fy;
-        const wz = c & 2 ? fz : 1 - fz;
-        const w = wy * wz;
-        const k = base + (c & 1 ? row : 0) + (c & 2 ? slab : 0);
-        const w1 = w * fx;
-        const w0 = w - w1;
-        const m0 = g[k];
-        const m1 = g[k + 4];
-        const both = m0 * (1 - fx) + m1 * fx;
-        m += both * w;
-        ux += w0 * g[k + 1] + w1 * g[k + 5];
-        uy += w0 * g[k + 2] + w1 * g[k + 6];
-        uz += w0 * g[k + 3] + w1 * g[k + 7];
-        dx += (m1 - m0) * w;
-        dy += c & 1 ? both * wz : -both * wz;
-        dz += c & 2 ? both * wy : -both * wy;
-      }
+      crowd.feel(x, y, z);
+      const m = felt[0];
 
       // Match the neighbours.
       const inv = m > 1e-5 ? 1 / m : 0;
-      vx += (ux * inv - vx) * ease;
-      vy += (uy * inv - vy) * ease;
-      vz += (uz * inv - vz) * ease;
+      vx += (felt[1] * inv - vx) * ease;
+      vy += (felt[2] * inv - vy) * ease;
+      vz += (felt[3] * inv - vz) * ease;
 
       // Spread where packed, close up where thin.
-      const crowd = m / packed;
-      const push = (crowd > 1 ? -Math.min(crowd - 1, 3) * 0.7 : (1 - crowd) * 0.5) / (m + 1);
-      let ax = dx * push;
-      let ay = dy * push;
-      let az = dz * push;
+      const density = m / packed;
+      const push = (density > 1 ? -Math.min(density - 1, 3) * 0.7 : (1 - density) * 0.5) / (m + 1);
+      let ax = felt[4] * push;
+      let ay = felt[5] * push;
+      let az = felt[6] * push;
 
       // Follow the nearest leader, and circle it.
       let near = lobes[0];

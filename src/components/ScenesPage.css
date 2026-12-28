@@ -9,6 +9,14 @@
   color: #fff3e6;
 }
 
+.scene-chapman-swifts {
+  background: linear-gradient(#17395a, #7ab0a8 40%, #f6b27a 74%, #1d3a45 80%, #101f2e);
+}
+
+.scene-downtown-crows {
+  background: linear-gradient(#0e1838, #3a4a86 45%, #d98f8c 66%, #1a2142 72%, #0b1024);
+}
+
 .scene-view,
 .scene-view canvas,
 .scene-view img {
@@ -54,26 +62,27 @@
 }
 
 .scene-sound,
-.scene-switcher button {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
+.scene-switcher {
   min-height: 44px;
-  padding: 0 16px;
   border: 1px solid rgba(255, 243, 230, 0.4);
   border-radius: 10px;
-  background: rgba(35, 27, 58, 0.55);
+  background: rgba(28, 25, 52, 0.55);
   color: #fff3e6;
   font-family: var(--sans);
   font-size: 15px;
   font-weight: 500;
+}
+
+.scene-sound {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px;
   cursor: pointer;
 }
 
-.scene-sound:hover,
-.scene-switcher button:hover,
-.scene-switcher button[aria-current] {
-  background: rgba(35, 27, 58, 0.85);
+.scene-sound:hover {
+  background: rgba(28, 25, 52, 0.85);
 }
 
 .scene-sound {
@@ -98,7 +107,54 @@
   bottom: 24px;
   transform: translateX(-50%);
   display: flex;
-  gap: 8px;
+  padding: 3px;
+}
+
+.scene-switcher a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 7px;
+  color: inherit;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.scene-switcher a:hover {
+  background: rgba(255, 243, 230, 0.14);
+}
+
+.scene-switcher a[aria-current] {
+  background: #fff3e6;
+  color: #231b3a;
+}
+
+/* Not enough room beside the caption: the switcher takes the bottom row. */
+@media (max-width: 960px) {
+  .scene-switcher {
+    left: 16px;
+    right: 16px;
+    bottom: 16px;
+    transform: none;
+  }
+
+  .scene-switcher a {
+    flex: 1;
+    padding: 0 6px;
+  }
+
+  .scene-caption,
+  .scene-sound {
+    bottom: 76px;
+  }
+}
+
+@media (max-width: 480px) {
+  .scene-switcher {
+    font-size: 13.5px;
+  }
 }
 
 .scenes-page a:focus-visible,

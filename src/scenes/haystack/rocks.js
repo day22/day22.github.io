@@ -1,3 +1,5 @@
+import { seeded } from '../shared/random';
+
 // Paints Haystack Rock and the Needles once, to a canvas the scene uses as a
 // texture. The outline follows photos taken from the beach, looking west.
 
@@ -26,12 +28,6 @@ const LOW = [
   [[0.042, 0], [0.052, 0.018], [0.063, 0.014], [0.072, 0.027], [0.084, 0.017], [0.098, 0.022], [0.11, 0]],
   [[0.768, 0], [0.782, 0.018], [0.8, 0.012], [0.82, 0]],
 ];
-
-// Small repeatable random numbers, so the rock is the same every visit.
-const seeded = (seed) => () => {
-  seed = (seed * 16807) % 2147483647;
-  return seed / 2147483647;
-};
 
 export function paintRocks(width) {
   const scale = width / (ROCKS.right - ROCKS.left);

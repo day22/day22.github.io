@@ -71,3 +71,16 @@ test('shows the first scene on the Scenes page, and links back to the sections',
   expect(screen.getByRole('link', { name: 'Scenes' })).toHaveAttribute('aria-current', 'page');
   expect(screen.getByRole('link', { name: 'Projects' })).toHaveAttribute('href', '/#projects');
 });
+
+test('opens a scene from its own link and lists the others', async () => {
+  render(
+    <MemoryRouter initialEntries={['/scenes#downtown-crows']}>
+      <Site />
+    </MemoryRouter>
+  );
+  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Downtown crows');
+  expect(await screen.findByAltText(/crows streaming over downtown portland/i)).toBeInTheDocument();
+  const chooser = within(screen.getByRole('navigation', { name: /choose a scene/i }));
+  expect(chooser.getAllByRole('link')).toHaveLength(3);
+  expect(chooser.getByRole('link', { name: 'Downtown crows' })).toHaveAttribute('aria-current', 'true');
+});

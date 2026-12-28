@@ -1,10 +1,6 @@
-export const HORIZON = 0.34; // fraction of the picture's height
+import { NOISE } from '../shared/glsl';
 
-export const sceneVertex = `#version 300 es
-void main() {
-  vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
-  gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
-}`;
+export const HORIZON = 0.34; // fraction of the picture's height
 
 // Sky, headlands, ocean, rocks and wet sand, all in one pass.
 export const sceneFragment = `#version 300 es
@@ -15,7 +11,7 @@ uniform float uHalf;    // half the picture's width in scene units
 uniform float uTime;
 uniform float uSwash;   // 0 to 1, how far the last wave has run up the sand
 uniform vec2 uPan;
-uniform vec4 uRocks;    // left, bottom, 1/width, 1/height
+uniform vec4 uRockBox;    // left, bottom, 1/width, 1/height
 uniform sampler2D uRockMap;
 out vec4 outColor;
 
@@ -23,27 +19,7 @@ const float HORIZON = ${HORIZON};
 const vec2 SUN = vec2(-0.33, 0.082);
 const vec3 FOAM = vec3(1.0, 0.87, 0.79);
 
-float hash(vec2 p) {
-  p = fract(p * vec2(123.34, 456.21));
-  p += dot(p, p + 45.32);
-  return fract(p.x * p.y);
-}
-float noise(vec2 p) {
-  vec2 i = floor(p), f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x),
-             mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
-}
-float fbm(vec2 p) {
-  float v = 0.0, a = 0.5;
-  for (int i = 0; i < 4; i++) {
-    v += a * noise(p);
-    p = p * 2.03 + 17.1;
-    a *= 0.5;
-  }
-  return v;
-}
-
+${NOISE}
 vec3 ramp(float f) {
   vec3 c = mix(vec3(1.0, 0.80, 0.55), vec3(0.98, 0.62, 0.45), smoothstep(0.0, 0.12, f));
   c = mix(c, vec3(0.88, 0.46, 0.50), smoothstep(0.08, 0.32, f));
@@ -85,7 +61,7 @@ vec3 sky(vec2 q, bool detail) {
 
 // The rocks strip; premultiplied, clear outside its box.
 vec4 rocks(vec2 q) {
-  vec2 uv = vec2((q.x - uPan.x * 0.012 - uRocks.x) * uRocks.z, (q.y - uRocks.y) * uRocks.w);
+  vec2 uv = vec2((q.x - uPan.x * 0.012 - uRockBox.x) * uRockBox.z, (q.y - uRockBox.y) * uRockBox.w);
   vec2 inside = step(vec2(0.0), uv) * step(uv, vec2(1.0));
   return textureLod(uRockMap, uv, 0.0) * inside.x * inside.y;
 }
@@ -164,7 +140,7 @@ void main() {
 
     // Rocks mirrored in the water and the wet sand.
     float wobble = (onSand > 0.5 ? ripple * 0.35 : (rip - 0.5) * 0.045) * smoothstep(0.045, 0.12, d);
-    vec4 mirrored = rocks(vec2(q.x + wobble, 2.0 * uRocks.y - q.y * 1.0));
+    vec4 mirrored = rocks(vec2(q.x + wobble, 2.0 * uRockBox.y - q.y * 1.0));
     float strength = mix(0.62, wet * 0.98, onSand) * smoothstep(0.5, 0.1, d);
     c = mix(c, mirrored.rgb / max(mirrored.a, 0.001) * 0.9, mirrored.a * strength);
 
@@ -199,10 +175,10 @@ void main() {
   vec4 stone = rocks(q);
   c = c * (1.0 - stone.a) + stone.rgb;
   // Surf around their feet.
-  float around = rocks(vec2(q.x, uRocks.y + 0.004)).a;
+  float around = rocks(vec2(q.x, uRockBox.y + 0.004)).a;
   float beat = 0.5 + 0.5 * sin(uTime * 0.6 + q.x * 6.0);
   float splash = noise(vec2(q.x * 42.0, q.y * 90.0 - uTime * 0.5));
-  float surf = smoothstep(0.007 + 0.008 * beat, 0.0, abs(q.y - uRocks.y - 0.001) + splash * 0.008);
+  float surf = smoothstep(0.007 + 0.008 * beat, 0.0, abs(q.y - uRockBox.y - 0.001) + splash * 0.008);
   c = mix(c, FOAM, surf * around * 0.8);
 
   vec2 centre = frag - vec2(0.5, 0.46);
@@ -226,7 +202,7 @@ uniform float uSize;
 uniform float uAhead;    // seconds since the positions were worked out
 uniform float uMirror;   // 1 when drawing the reflection
 uniform vec2 uPan;
-uniform vec4 uRocks;
+uniform vec4 uRockBox;
 uniform sampler2D uRockMap;
 out vec4 vColor;
 
@@ -257,7 +233,7 @@ void main() {
   // Hide birds that are behind the rocks.
   float alpha = 0.88;
   if (pos.z > 0.06) {
-    vec2 uv = vec2((at.x - uPan.x * 0.012 - uRocks.x) * uRocks.z, (at.y - uRocks.y) * uRocks.w);
+    vec2 uv = vec2((at.x - uPan.x * 0.012 - uRockBox.x) * uRockBox.z, (at.y - uRockBox.y) * uRockBox.w);
     if (uv.x > 0.0 && uv.x < 1.0 && uv.y > 0.0 && uv.y < 1.0) alpha *= 1.0 - textureLod(uRockMap, uv, 0.0).a;
   }
 
@@ -268,7 +244,7 @@ void main() {
   ink += vec3(0.42, 0.16, 0.06) * exp(-dot(sunward, sunward) * 18.0) * 0.6;
 
   if (uMirror > 0.5) {
-    q.y = 2.0 * uRocks.y - q.y * 0.94;
+    q.y = 2.0 * uRockBox.y - q.y * 0.94;
     float depth = -q.y * uScale / HORIZON;
     alpha *= 0.30 * smoothstep(0.30, 0.42, depth) * smoothstep(1.0, 0.5, depth);
     q.x += sin(q.y * 90.0 + uTime) * 0.004;
@@ -276,9 +252,3 @@ void main() {
   vColor = vec4(ink * alpha, alpha);
   gl_Position = vec4(q.x / uHalf, (q.y * uScale + HORIZON) * 2.0 - 1.0, 0.0, 1.0);
 }`;
-
-export const birdFragment = `#version 300 es
-precision mediump float;
-in vec4 vColor;
-out vec4 outColor;
-void main() { outColor = vColor; }`;
