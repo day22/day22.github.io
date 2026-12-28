@@ -53,11 +53,12 @@ const compile = (gl, vertex, fragment) => {
 //   fragment   the backdrop shader
 //   layers     painted canvases: { name, canvas, box(view) }, where the box is
 //              [left, bottom, width, height] in scene units. The shaders read
-//              them as u<name>Map and u<name>Box.
+//              them as u<name>Map and u<name>Box. A layer with repaint(flock)
+//              is drawn afresh whenever the flock moves.
 //   flock      (count, room) => the birds
 //   birds      { count, vertex, corners, size, mirrored }
 //   warmUp     seconds to fly before the first frame
-//   uniforms   (time, flock) => extra numbers for the backdrop shader
+//   uniforms   (time, flock) => extra numbers for both shaders
 export function createStage(canvas, { onLost }, def) {
   const gl = canvas.getContext('webgl2', { alpha: false, antialias: true, powerPreference: 'high-performance' });
   if (!gl) throw new Error('WebGL 2 is not available');
@@ -138,11 +139,14 @@ export function createStage(canvas, { onLost }, def) {
     gl.uniform1f(at.uTime, time);
     gl.uniform2f(at.uPan, pan.x, pan.y);
     def.layers.forEach((layer, i) => {
-      const [left, bottom, width, height] = layer.box(view);
+      const [left, bottom, width, height] = layer.box(view, flock);
       gl.uniform4f(at[`u${layer.name}Box`] || null, left, bottom, 1 / width, 1 / height);
       gl.uniform1i(at[`u${layer.name}Map`] || null, i);
     });
   };
+
+  const extras = ({ at }) =>
+    Object.entries(def.uniforms(time, flock)).forEach(([name, value]) => gl.uniform1f(at[name] || null, value));
 
   let ahead = 0; // seconds since the flock last moved
   const upload = () => {
@@ -150,6 +154,16 @@ export function createStage(canvas, { onLost }, def) {
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, flock.pos);
     gl.bindBuffer(gl.ARRAY_BUFFER, velBuffer);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, flock.vel);
+  };
+
+  const repaint = () => {
+    def.layers.forEach((layer, i) => {
+      if (!layer.repaint) return;
+      layer.repaint(flock);
+      gl.activeTexture(gl.TEXTURE0 + i);
+      gl.bindTexture(gl.TEXTURE_2D, textures[i]);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, layer.canvas);
+    });
   };
 
   const draw = () => {
@@ -161,7 +175,7 @@ export function createStage(canvas, { onLost }, def) {
     gl.disable(gl.BLEND);
     gl.useProgram(backdrop.program);
     shared(backdrop);
-    Object.entries(def.uniforms(time, flock)).forEach(([name, value]) => gl.uniform1f(backdrop.at[name] || null, value));
+    extras(backdrop);
     gl.bindVertexArray(empty);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
@@ -169,6 +183,7 @@ export function createStage(canvas, { onLost }, def) {
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.useProgram(birds.program);
     shared(birds);
+    extras(birds);
     // Never let a bird shrink below a couple of pixels across.
     const unit = canvas.height * view.scale;
     const fuller = Math.sqrt(count / flock.active); // fewer birds, drawn bigger
@@ -209,6 +224,7 @@ export function createStage(canvas, { onLost }, def) {
       const before = performance.now();
       flock.step(ahead);
       upload();
+      repaint();
       ahead = 0;
       effort += (performance.now() - before - effort) * 0.04;
       // Send a few birds home at a time until the rest fit in the frame.

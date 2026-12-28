@@ -17,6 +17,10 @@
   background: linear-gradient(#0e1838, #3a4a86 45%, #d98f8c 66%, #1a2142 72%, #0b1024);
 }
 
+.scene-arboretum-grudge {
+  background: linear-gradient(#5c7f86, #ecdcae 45%, #a9b060 66%, #5f7a43 80%, #1f3528);
+}
+
 .scene-view,
 .scene-view canvas,
 .scene-view img {
@@ -47,6 +51,7 @@
   left: max(24px, env(safe-area-inset-left));
   bottom: 24px;
   pointer-events: none;
+  text-shadow: 0 1px 10px rgba(20, 16, 40, 0.6);
 }
 
 .scene-caption h1 {
@@ -141,7 +146,7 @@
   }
 
   .scene-switcher a {
-    flex: 1;
+    flex: 1 1 auto;
     padding: 0 6px;
   }
 

@@ -1,24 +1,35 @@
 import { lazy } from 'react';
 
 // Every scene on the Scenes page, in switcher order. The slug is its link:
-// aidanday.com/scenes#slug
+// aidanday.com/scenes#slug. The label is its short name on the switcher, where
+// all of them have to fit across a phone.
 export const scenes = [
   {
     slug: 'haystack-rock',
     title: 'Haystack Rock',
+    label: 'Haystack Rock',
     place: 'Cannon Beach, Oregon',
     View: lazy(() => import('./haystack/Haystack')),
   },
   {
     slug: 'chapman-swifts',
     title: 'Chapman swifts',
+    label: 'Swifts',
     place: 'Northwest Portland',
     View: lazy(() => import('./swifts/Swifts')),
   },
   {
     slug: 'downtown-crows',
     title: 'Downtown crows',
+    label: 'Crows',
     place: 'Willamette River, Portland',
     View: lazy(() => import('./crows/Crows')),
+  },
+  {
+    slug: 'arboretum-grudge',
+    title: 'Crow grudge',
+    label: 'Arboretum',
+    place: 'Washington Park, Seattle',
+    View: lazy(() => import('./arboretum/Arboretum')),
   },
 ];

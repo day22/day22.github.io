@@ -31,7 +31,7 @@ const ScenesPage = () => {
       <nav className="scene-switcher" aria-label="Choose a scene">
         {scenes.map((item) => (
           <Link key={item.slug} to={`/scenes#${item.slug}`} replace aria-current={item === scene ? 'true' : undefined}>
-            {item.title}
+            {item.label}
           </Link>
         ))}
       </nav>
