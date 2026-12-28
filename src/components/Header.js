@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import './Header.css';
 
 const navItems = [
@@ -8,7 +9,7 @@ const navItems = [
   { id: 'contact', label: 'Contact' },
 ];
 
-const Header = () => {
+const Header = ({ onScenes = false }) => {
   const [progress, setProgress] = useState(0);
   const [active, setActive] = useState('');
 
@@ -29,6 +30,8 @@ const Header = () => {
 
   // Highlight the nav link for the section on screen.
   useEffect(() => {
+    setActive('');
+    if (onScenes) return undefined;
     if (typeof IntersectionObserver === 'undefined') return undefined;
     const observer = new IntersectionObserver(
       (entries) => {
@@ -43,31 +46,55 @@ const Header = () => {
       if (el) observer.observe(el);
     });
     return () => observer.disconnect();
-  }, []);
+  }, [onScenes]);
+
+  // Sections live on the home page, so from elsewhere the links go there first.
+  const toSection = (id, props, children) =>
+    onScenes ? (
+      <Link to={`/#${id}`} {...props}>{children}</Link>
+    ) : (
+      <a href={`#${id}`} {...props}>{children}</a>
+    );
 
   return (
-    <header className="site-header">
+    <header className={`site-header${onScenes ? ' is-over-scene' : ''}`}>
       <div className="container header-inner">
-        <a href="#top" className="brand">
-          aidanday.com<span className="cursor" aria-hidden="true">_</span>
-        </a>
+        {toSection(
+          'top',
+          { className: 'brand' },
+          <>
+            aidanday.com<span className="cursor" aria-hidden="true">_</span>
+          </>
+        )}
         <nav aria-label="Main">
           <ul className="nav-list">
             {navItems.map((item) => (
               <li key={item.id}>
-                <a
-                  href={`#${item.id}`}
-                  className={active === item.id ? 'is-active' : ''}
-                  aria-current={active === item.id ? 'true' : undefined}
-                >
-                  {item.label}
-                </a>
+                {toSection(
+                  item.id,
+                  {
+                    className: active === item.id ? 'is-active' : '',
+                    'aria-current': active === item.id ? 'true' : undefined,
+                  },
+                  item.label
+                )}
               </li>
             ))}
+            <li>
+              <Link
+                to="/scenes"
+                className={onScenes ? 'is-active' : ''}
+                aria-current={onScenes ? 'page' : undefined}
+              >
+                Scenes
+              </Link>
+            </li>
           </ul>
         </nav>
       </div>
-      <div className="scroll-progress" style={{ transform: `scaleX(${progress})` }} aria-hidden="true" />
+      {!onScenes && (
+        <div className="scroll-progress" style={{ transform: `scaleX(${progress})` }} aria-hidden="true" />
+      )}
     </header>
   );
 };

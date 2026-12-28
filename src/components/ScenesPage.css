@@ -1,0 +1,137 @@
+/* The scene fills the window and the site header floats over its sky. */
+.scenes-page {
+  position: relative;
+  height: 100vh;
+  height: 100svh;
+  min-height: 340px;
+  overflow: hidden;
+  background: linear-gradient(#262a56, #8b5a8c 34%, #f29a72 64%, #6a4a6a 70%, #2d2546);
+  color: #fff3e6;
+}
+
+.scene-view,
+.scene-view canvas,
+.scene-view img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.scene-view {
+  touch-action: none;
+  animation: scene-in 1.4s ease both;
+}
+
+.scene-view img {
+  object-fit: cover;
+}
+
+@keyframes scene-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.scene-caption {
+  position: absolute;
+  left: max(24px, env(safe-area-inset-left));
+  bottom: 24px;
+  pointer-events: none;
+}
+
+.scene-caption h1 {
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.scene-caption p {
+  margin: 6px 0 0;
+  font-size: 15px;
+  line-height: 1.3;
+  color: #ecd3cf;
+}
+
+.scene-sound,
+.scene-switcher button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid rgba(255, 243, 230, 0.4);
+  border-radius: 10px;
+  background: rgba(35, 27, 58, 0.55);
+  color: #fff3e6;
+  font-family: var(--sans);
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.scene-sound:hover,
+.scene-switcher button:hover,
+.scene-switcher button[aria-current] {
+  background: rgba(35, 27, 58, 0.85);
+}
+
+.scene-sound {
+  position: absolute;
+  right: max(24px, env(safe-area-inset-right));
+  bottom: 24px;
+}
+
+.scene-sound svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.scene-switcher {
+  position: absolute;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+}
+
+.scenes-page a:focus-visible,
+.scenes-page button:focus-visible,
+.site-header.is-over-scene a:focus-visible {
+  outline-color: #fff3e6;
+}
+
+/* Site header, over a scene */
+.site-header.is-over-scene {
+  position: absolute;
+  left: 0;
+  right: 0;
+  background: none;
+  backdrop-filter: none;
+  border-bottom: 0;
+}
+
+.is-over-scene .brand,
+.is-over-scene .cursor,
+.is-over-scene .nav-list a,
+.is-over-scene .nav-list a:hover,
+.is-over-scene .nav-list a:focus-visible,
+.is-over-scene .nav-list a.is-active {
+  color: #fff3e6;
+}
+
+.is-over-scene .nav-list a::after {
+  background: #ffc79a;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scene-view {
+    animation: none;
+  }
+}

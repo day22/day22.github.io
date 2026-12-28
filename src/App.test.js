@@ -1,5 +1,6 @@
+import { MemoryRouter } from 'react-router-dom';
 import { render, screen, within } from '@testing-library/react';
-import App from './App';
+import App, { Site } from './App';
 import { about, experience, projects } from './data/content';
 
 // The site is a test suite about Aidan, so it gets real tests too.
@@ -56,4 +57,17 @@ test('shows the still trail picture when the 3D ride cannot run', () => {
   render(<App />);
   expect(screen.getByAltText(/mountain biker on a low-poly downhill trail/i)).toBeInTheDocument();
   expect(screen.queryByRole('slider', { name: /ride the trail/i })).not.toBeInTheDocument();
+});
+
+test('shows the first scene on the Scenes page, and links back to the sections', async () => {
+  render(
+    <MemoryRouter initialEntries={['/scenes']}>
+      <Site />
+    </MemoryRouter>
+  );
+  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Haystack Rock');
+  // No WebGL here, so the still picture stands in.
+  expect(await screen.findByAltText(/haystack rock at sunset/i)).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Scenes' })).toHaveAttribute('aria-current', 'page');
+  expect(screen.getByRole('link', { name: 'Projects' })).toHaveAttribute('href', '/#projects');
 });

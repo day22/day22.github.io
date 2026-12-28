@@ -95,6 +95,18 @@
   transform-origin: left;
 }
 
+/* Keep all five links on one line on phones. */
+@media (max-width: 480px) {
+  .header-inner nav {
+    width: 100%;
+  }
+  .nav-list {
+    justify-content: space-between;
+    gap: 4px 6px;
+    font-size: 13px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .cursor {
     animation: none;
