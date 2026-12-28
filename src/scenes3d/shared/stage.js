@@ -204,6 +204,7 @@ export function createStage(canvas, { onLost }, def) {
         thick += d;
         sum += d * sunAt(p, 0.003) * exp(-thick * 0.8);
       }
+      if (!(sum >= 0.0 && sum < 1e4)) sum = 0.0;
       outColor = vec4(SUNLIGHT * sum * phase, 1.0);
     }`,
     { ...shared, uDepth: { value: main.depthTexture }, uBack: { value: new THREE.Matrix4() }, uEye: { value: camera.position } }
@@ -219,7 +220,13 @@ export function createStage(canvas, { onLost }, def) {
   );
   const downPass = pass(
     `uniform sampler2D uFrom; uniform vec2 uTexel; uniform float uFirst;
-    vec3 tap(vec2 o) { vec3 c = min(texture(uFrom, vUv + o * uTexel).rgb, vec3(24.0)); return uFirst > 0.5 ? c / (1.0 + max(c.r, max(c.g, c.b)) * 0.25) : c; }
+    vec3 tap(vec2 o) {
+      vec3 c = texture(uFrom, vUv + o * uTexel).rgb;
+      // One bad pixel let in here would spread until the whole picture went black.
+      if (!(c.r + c.g + c.b >= 0.0 && c.r + c.g + c.b < 1e5)) return vec3(0.0);
+      c = min(c, vec3(24.0));
+      return uFirst > 0.5 ? c / (1.0 + max(c.r, max(c.g, c.b)) * 0.25) : c;
+    }
     void main() {
       vec3 c = tap(vec2(0.0)) * 4.0 + tap(vec2(-1.0)) + tap(vec2(1.0)) + tap(vec2(1.0, -1.0)) + tap(vec2(-1.0, 1.0));
       outColor = vec4(c / 8.0, 1.0);
@@ -261,7 +268,11 @@ export function createStage(canvas, { onLost }, def) {
   );
 
   let quality = 1;
+  // Resizing wipes the canvas, so it waits until just before the next frame is
+  // drawn. Done any later, the screen would flash black.
+  let stale = false;
   const resize = () => {
+    stale = false;
     const box = canvas.getBoundingClientRect();
     const wide = Math.max(2, box.width);
     const tall = Math.max(2, box.height);
@@ -349,6 +360,7 @@ export function createStage(canvas, { onLost }, def) {
     frame = requestAnimationFrame(tick);
     const gap = last ? (now - last) / 1000 : 1 / 60;
     last = now;
+    if (stale) resize();
     const dt = Math.min(gap, 0.1);
     time += dt;
     shared.uTime.value = time;
@@ -396,7 +408,7 @@ export function createStage(canvas, { onLost }, def) {
       slow = 0;
       if (quality > 0.45) {
         quality *= 0.8;
-        resize();
+        stale = true;
       }
     }
   };
@@ -417,7 +429,9 @@ export function createStage(canvas, { onLost }, def) {
       if (!frame) frame = requestAnimationFrame(tick);
     },
     stop,
-    resize,
+    resize() {
+      stale = true;
+    },
     onFrame(fn) {
       onFrame = fn;
     },

@@ -119,7 +119,11 @@ export function createStage(canvas, { onLost }, def) {
   const cornerCount = def.birds.corners.length / 2;
 
   let quality = 1;
+  // Resizing wipes the canvas, so it waits until just before the next frame is
+  // drawn. Done any later, the screen would flash black.
+  let stale = false;
   const resize = () => {
+    stale = false;
     measure();
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const wanted = view.width * view.height * dpr * dpr;
@@ -215,6 +219,7 @@ export function createStage(canvas, { onLost }, def) {
     frame = requestAnimationFrame(tick);
     const gap = last ? (now - last) / 1000 : 1 / 60;
     last = now;
+    if (stale) resize();
     const dt = Math.min(gap, 0.1);
     time += dt;
     const pull = 1 - Math.exp(-3.5 * dt);
@@ -247,7 +252,7 @@ export function createStage(canvas, { onLost }, def) {
       slow = 0;
       if (quality > 0.5) {
         quality *= 0.8;
-        resize();
+        stale = true;
       }
     }
   };
@@ -271,7 +276,9 @@ export function createStage(canvas, { onLost }, def) {
   return {
     start,
     stop,
-    resize,
+    resize() {
+      stale = true;
+    },
     onFrame(fn) {
       onFrame = fn;
     },
