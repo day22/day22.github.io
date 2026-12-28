@@ -272,11 +272,13 @@ export function paintFerns(width) {
       g.moveTo(X(px), Y(py));
       g.lineTo(X(nx), Y(ny));
       g.stroke();
+      const tip = [X(nx), Y(ny)];
       const leaf = length * 0.2 * Math.sin(((i + 1.5) / (n + 1.5)) * Math.PI) ** 0.7;
+      const along = a;
       [1, -1].forEach((s) => {
         g.save();
-        g.translate(X(nx), Y(ny));
-        g.rotate(-(a + s * 1.15));
+        g.translate(...tip);
+        g.rotate(-(along + s * 1.15));
         g.beginPath();
         g.ellipse(leaf * 0.5 * scale, 0, leaf * 0.5 * scale, 0.0032 * scale, 0, 0, Math.PI * 2);
         g.fill();
