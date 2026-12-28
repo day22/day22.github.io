@@ -17,8 +17,9 @@ export function growTree(model, { at, tall, thick = 0.028, levels = 6, spread = 
     const next = unit(add(dir, bend, 0.42));
     const end = add(mid, next, long * 0.5);
     const round = Math.max(3, sides - level);
-    model.tube(from, mid, r, r * 0.84, look, round);
-    model.tube(mid, end, r * 0.84, r * 0.66, look, round);
+    // Start each piece a little early, so no gap shows at the joints.
+    model.tube(add(from, dir, -r * 0.5), mid, r, r * 0.84, look, round);
+    model.tube(add(mid, next, -r * 0.4), end, r * 0.84, r * 0.66, look, round);
     if (level >= 2) perches.push({ at: add(end, [0, 1, 0], r * 0.6), level });
     if (level >= 3) perches.push({ at: add(mid, [0, 1, 0], r * 0.8), level });
     if (level >= levels) {
@@ -34,7 +35,7 @@ export function growTree(model, { at, tall, thick = 0.028, levels = 6, spread = 
       const s = unit([next[1], -next[0], 0.001]);
       const u = [next[1] * s[2] - next[2] * s[1], next[2] * s[0] - next[0] * s[2], next[0] * s[1] - next[1] * s[0]];
       const away = add(add(next, s, Math.cos(a) * open), u, Math.sin(a) * open);
-      limb(end, unit(add(away, [0, 1, 0], 0.13)), long * (0.68 + random() * 0.18), r * (0.6 + random() * 0.08), level + 1);
+      limb(end, unit(add(away, [0, 1, 0], 0.13)), long * (0.68 + random() * 0.18), r * (0.56 + random() * 0.08), level + 1);
     }
   };
   // The trunk flares where it meets the ground.

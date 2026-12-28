@@ -114,7 +114,7 @@ export function createModel() {
 //   vec3 lamps(vec3 p, vec3 n)   light from anything other than the sun and sky
 export const modelShader = (surface) => ({
   vertex: `in vec3 position; in vec3 normal; in vec3 aColor; in vec3 aGlow; in float aKind;
-    out vec3 vPos; out vec3 vNormal; out vec3 vColor; out vec3 vGlow; flat out int vKind;
+    out vec3 vPos; out vec3 vNormal; out vec3 vColor; flat out vec3 vGlow; flat out int vKind;
     void main() {
       vec4 p = modelMatrix * vec4(position, 1.0);
       mat3 m = mat3(modelMatrix);
@@ -122,7 +122,7 @@ export const modelShader = (surface) => ({
       vPos = p.xyz; vColor = aColor; vGlow = aGlow; vKind = int(aKind + 0.5);
       gl_Position = projectionMatrix * viewMatrix * p;
     }`,
-  fragment: `in vec3 vPos; in vec3 vNormal; in vec3 vColor; in vec3 vGlow; flat in int vKind;
+  fragment: `in vec3 vPos; in vec3 vNormal; in vec3 vColor; flat in vec3 vGlow; flat in int vKind;
     ${surface}
     void main() {
       if (uClip > 0.5 && vPos.y < 0.0) discard;

@@ -25,7 +25,8 @@ export const scenes = [
     title: 'Downtown crows',
     label: 'Crows',
     place: 'Willamette River, Portland',
-    View: lazy(() => import('./crows/Crows')),
+    hint: 'Drag to look around',
+    View: lazy(() => import('../scenes3d/crows/Crows')),
   },
   {
     slug: 'arboretum-grudge',
