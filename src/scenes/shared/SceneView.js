@@ -3,7 +3,7 @@ import { prefersReducedMotion } from '../../hooks/motion';
 
 // Shows one scene, and plays its sound while soundOn is true. Falls back to a
 // still picture when motion is reduced or WebGL 2 is missing.
-const SceneView = ({ createScene, createSound, label, still, soundOn, onLive }) => {
+const SceneView = ({ createScene, createSound, label, still, soundOn, onReady }) => {
   const boxRef = useRef(null);
   const canvasRef = useRef(null);
   const soundRef = useRef(null);
@@ -54,10 +54,10 @@ const SceneView = ({ createScene, createSound, label, still, soundOn, onLive }) 
     };
   }, [live, createScene]);
 
-  // The page only offers sound for a scene that is running.
+  // Tells the page there is something to see, and whether it can have sound.
   useEffect(() => {
-    onLive(mode === 'live');
-  }, [mode, onLive]);
+    if (mode !== 'loading') onReady(mode === 'live');
+  }, [mode, onReady]);
 
   useEffect(() => {
     if (mode !== 'live') return;

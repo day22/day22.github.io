@@ -5,8 +5,12 @@
   height: 100svh;
   min-height: 340px;
   overflow: hidden;
-  background: linear-gradient(#262a56, #8b5a8c 34%, #f29a72 64%, #6a4a6a 70%, #2d2546);
   color: #fff3e6;
+}
+
+/* Each scene's colors, behind it and on the loader before it. */
+.scene-haystack-rock {
+  background: linear-gradient(#262a56, #8b5a8c 34%, #f29a72 64%, #6a4a6a 70%, #2d2546);
 }
 
 .scene-chapman-swifts {
@@ -18,6 +22,7 @@
 }
 
 .scene-arboretum-grudge {
+  --bird: #2b2633;
   background: linear-gradient(#5c7f86, #ecdcae 45%, #a9b060 66%, #5f7a43 80%, #1f3528);
 }
 
@@ -33,16 +38,125 @@
 
 .scene-view {
   touch-action: none;
-  animation: scene-in 1.4s ease both;
 }
 
 .scene-view img {
   object-fit: cover;
 }
 
-@keyframes scene-in {
+/* Loader: birds in a loose V */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.scene-loader {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  animation: scene-loader-in 0.36s ease-out both;
+}
+
+.scene-loader.is-out {
+  animation: scene-loader-out 0.75s ease-in both;
+}
+
+.loader-flock {
+  position: absolute;
+  left: 50%;
+  top: 38%;
+  animation: loader-drift 3.2s ease-in-out infinite alternate;
+}
+
+.scene-loader.is-out .loader-flock {
+  animation: loader-away 0.75s ease-in both;
+}
+
+.loader-bird {
+  position: absolute;
+}
+
+.loader-wing,
+.loader-body {
+  position: absolute;
+  background: var(--bird, #fff3e6);
+}
+
+.loader-body {
+  left: -3.5px;
+  top: -4px;
+  width: 7px;
+  height: 14px;
+  border-radius: 50% 50% 45% 45%;
+}
+
+.loader-wing {
+  top: -6px;
+  width: 30px;
+  height: 13px;
+}
+
+.loader-wing.is-right {
+  left: 0;
+  transform-origin: 0 55%;
+  clip-path: polygon(0 30%, 34% 0, 64% 8%, 100% 62%, 66% 46%, 36% 58%, 0 82%);
+  animation: loader-flap-right 0.4s var(--beat) ease-in-out infinite alternate;
+}
+
+.loader-wing.is-left {
+  right: 0;
+  transform-origin: 100% 55%;
+  clip-path: polygon(100% 30%, 66% 0, 36% 8%, 0 62%, 34% 46%, 64% 58%, 100% 82%);
+  animation: loader-flap-left 0.4s var(--beat) ease-in-out infinite alternate;
+}
+
+@keyframes scene-loader-in {
   from {
     opacity: 0;
+  }
+}
+
+@keyframes scene-loader-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes loader-drift {
+  from {
+    transform: translate(-14px, 7px);
+  }
+  to {
+    transform: translate(14px, -9px);
+  }
+}
+
+@keyframes loader-away {
+  to {
+    transform: translate(90px, -190px) scale(0.55);
+  }
+}
+
+@keyframes loader-flap-right {
+  from {
+    transform: rotate(-38deg);
+  }
+  to {
+    transform: rotate(26deg);
+  }
+}
+
+@keyframes loader-flap-left {
+  from {
+    transform: rotate(38deg);
+  }
+  to {
+    transform: rotate(-26deg);
   }
 }
 
@@ -160,6 +274,10 @@
   .scene-switcher {
     font-size: 13.5px;
   }
+
+  .loader-flock {
+    scale: 0.82;
+  }
 }
 
 .scenes-page a:focus-visible,
@@ -191,8 +309,3 @@
   background: #ffc79a;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .scene-view {
-    animation: none;
-  }
-}

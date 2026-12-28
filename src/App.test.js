@@ -1,5 +1,5 @@
 import { MemoryRouter } from 'react-router-dom';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import App, { Site } from './App';
 import { about, experience, projects } from './data/content';
 
@@ -83,4 +83,27 @@ test('opens a scene from its own link and lists the others', async () => {
   const chooser = within(screen.getByRole('navigation', { name: /choose a scene/i }));
   expect(chooser.getAllByRole('link')).toHaveLength(4);
   expect(chooser.getByRole('link', { name: 'Crows' })).toHaveAttribute('aria-current', 'true');
+});
+
+test('shows a loader until the chosen scene is ready, even when switching quickly', async () => {
+  render(
+    <MemoryRouter initialEntries={['/scenes']}>
+      <Site />
+    </MemoryRouter>
+  );
+  const status = screen.getAllByRole('status').find((el) => /loading/i.test(el.textContent));
+  expect(status).toHaveTextContent('Loading Haystack Rock');
+  await screen.findByAltText(/haystack rock at sunset/i);
+  expect(status).toBeEmptyDOMElement();
+
+  fireEvent.click(screen.getByRole('link', { name: 'Swifts' }));
+  fireEvent.click(screen.getByRole('link', { name: 'Crows' }));
+  expect(status).toHaveTextContent('Loading Downtown crows');
+  expect(await screen.findByAltText(/crows streaming over downtown portland/i, {}, { timeout: 3000 })).toBeInTheDocument();
+  expect(status).toBeEmptyDOMElement();
+
+  // Changing your mind before the old scene is gone brings it straight back.
+  fireEvent.click(screen.getByRole('link', { name: 'Swifts' }));
+  fireEvent.click(screen.getByRole('link', { name: 'Crows' }));
+  expect(status).toBeEmptyDOMElement();
 });

@@ -1,12 +1,20 @@
-import React, { Suspense, useEffect, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { prefersReducedMotion } from '../hooks/motion';
 import { scenes } from '../scenes';
+import SceneLoader from './SceneLoader';
 import './ScenesPage.css';
+
+const COVER = 420; // milliseconds for the loader to fade in over the old scene
 
 const ScenesPage = () => {
   const { hash } = useLocation();
   const scene = scenes.find(({ slug }) => slug === hash.slice(1)) || scenes[0];
-  const { slug, title, place, View } = scene;
+  const { slug, title, place } = scene;
+  const [calm] = useState(prefersReducedMotion);
+  // The scene on the page. It trails the chosen one until the loader covers it.
+  const [shown, setShown] = useState(calm ? scene : null);
+  const [ready, setReady] = useState(false);
   const [live, setLive] = useState(false);
   // Kept here so the sound carries on from one scene to the next.
   const [soundOn, setSoundOn] = useState(false);
@@ -19,11 +27,34 @@ const ScenesPage = () => {
     };
   }, [title]);
 
+  useEffect(() => {
+    if (shown === scene) return undefined;
+    const swap = () => {
+      setReady(false);
+      setShown(scene);
+    };
+    if (calm) {
+      swap();
+      return undefined;
+    }
+    // The first scene has nothing to cover, but the loader still needs to be
+    // on screen before the painting starts.
+    const timer = setTimeout(swap, shown ? COVER : 80);
+    return () => clearTimeout(timer);
+  }, [scene, shown, calm]);
+
+  const onReady = useCallback((isLive) => {
+    setLive(isLive);
+    setReady(true);
+  }, []);
+  const arrived = shown === scene;
+
   return (
     <main className={`scenes-page scene-${slug}`}>
       <Suspense fallback={null}>
-        <View key={slug} soundOn={soundOn} onLive={setLive} />
+        {shown && <shown.View key={shown.slug} soundOn={soundOn && arrived} onReady={onReady} />}
       </Suspense>
+      {!calm && <SceneLoader busy={!arrived || !ready} slug={slug} title={title} />}
       <div className="scene-caption">
         <h1>{title}</h1>
         <p>{place}</p>
