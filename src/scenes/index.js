@@ -7,7 +7,7 @@ export const scenes = [
   {
     slug: 'haystack-rock',
     title: 'Haystack Rock',
-    label: 'Haystack Rock',
+    label: 'Haystack',
     place: 'Cannon Beach, Oregon',
     hint: 'Drag to look around',
     View: lazy(() => import('../scenes3d/haystack/Haystack')),
@@ -35,5 +35,13 @@ export const scenes = [
     place: 'UW Quad, Seattle',
     hint: 'Drag to look around',
     View: lazy(() => import('../scenes3d/campus/Campus')),
+  },
+  {
+    slug: 'st-johns-bridge',
+    title: 'St. Johns Bridge',
+    label: 'Bridge',
+    place: 'Cathedral Park, Portland',
+    hint: 'Drag to look around',
+    View: lazy(() => import('../scenes3d/bridge/Bridge')),
   },
 ];

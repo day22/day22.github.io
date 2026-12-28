@@ -26,6 +26,21 @@
   background: linear-gradient(#5f86a8, #d9dbe0 40%, #f2cfd8 58%, #7d9a55 74%, #35502c);
 }
 
+.scene-st-johns-bridge {
+  --bird: #2f4a48;
+  background: linear-gradient(#f3ede0, #b9d3e6 38%, #7fa6b4 62%, #5f7a52 78%, #2c3b2c);
+}
+
+/* A bright sky: shade the top so the menu stays readable */
+.scene-st-johns-bridge::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 190px;
+  background: linear-gradient(rgba(18, 38, 50, 0.6), rgba(18, 38, 50, 0.42) 30%, rgba(18, 38, 50, 0.13) 65%, transparent);
+  pointer-events: none;
+}
+
 .scene-view,
 .scene-view canvas,
 .scene-view img {

@@ -81,7 +81,7 @@ test('opens a scene from its own link and lists the others', async () => {
   expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Downtown crows');
   expect(await screen.findByAltText(/crows streaming over downtown portland/i)).toBeInTheDocument();
   const chooser = within(screen.getByRole('navigation', { name: /choose a scene/i }));
-  expect(chooser.getAllByRole('link')).toHaveLength(4);
+  expect(chooser.getAllByRole('link')).toHaveLength(5);
   expect(chooser.getByRole('link', { name: 'Crows' })).toHaveAttribute('aria-current', 'true');
 });
 
