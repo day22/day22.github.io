@@ -4,9 +4,8 @@ import * as THREE from 'three';
 // kind. The kind tells the scene's surface() shader how to finish that part:
 // brick, glass, grass and so on.
 
-const color = new THREE.Color();
 export const rgb = (hex, strength = 1) => {
-  color.set(hex);
+  const color = new THREE.Color(hex);
   return [color.r * strength, color.g * strength, color.b * strength];
 };
 
@@ -74,7 +73,7 @@ export function createModel() {
       const first = position.length / 3;
       const e = 0.01;
       for (let j = 0; j <= rings; j += 1) {
-        const r = 0.01 + reach * (j / rings) ** 2.1;
+        const r = reach * (j / rings) ** 2.1;
         for (let i = 0; i < spokes; i += 1) {
           const a = (i / spokes) * Math.PI * 2;
           const x = Math.cos(a) * r;

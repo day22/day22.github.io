@@ -8,7 +8,9 @@ import { buildCity } from './city';
 import { MIST, RIVER, SKY, SUN, SURFACE } from './sky';
 
 export const createScene = (canvas, options = {}) => {
-  const { model, perches } = buildCity(isSmall());
+  // Made on first use, so a browser without WebGL never gets that far.
+  let made;
+  const city = () => (made = made || buildCity(isSmall()));
   return createStage(canvas, options, {
     sun: SUN,
     sky: SKY,
@@ -33,9 +35,9 @@ export const createScene = (canvas, options = {}) => {
         keep(new THREE.PlaneGeometry(14, 1.25).rotateX(-Math.PI / 2).translate(0, 0, -0.2)),
         paint({ vertex: RIVER.vertex, fragment: RIVER.fragment(MIRROR) })
       );
-      return { solids: [new THREE.Mesh(keep(model.build()), paint(modelShader(SURFACE)))], water };
+      return { solids: [new THREE.Mesh(keep(city().model.build()), paint(modelShader(SURFACE)))], water };
     },
-    flock: (small) => createFlock(small ? 3600 : 6500, { halfWidth: small ? 0.6 : 0.9, top: 0.72, solid: true }, () => perches),
+    flock: (small) => createFlock(small ? 3600 : 6500, { halfWidth: small ? 0.6 : 0.9, top: 0.72, solid: true }, () => city().perches),
     warmUp: 14,
     birds: {
       size: 0.0108, model: crowModel(5), beat: [8, 4], roll: 0.3, perch: true, gloss: 0.12,

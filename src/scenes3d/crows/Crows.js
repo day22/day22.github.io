@@ -1,6 +1,6 @@
 import React from 'react';
-import wide from '../../public/imgs/crows-wide.jpg';
-import tall from '../../public/imgs/crows-tall.jpg';
+import wide from '../../public/imgs/crows-3d-wide.jpg';
+import tall from '../../public/imgs/crows-3d-tall.jpg';
 import SceneView from '../../scenes/shared/SceneView';
 import { createScene } from './scene';
 import { createSound } from '../../scenes/crows/sound';

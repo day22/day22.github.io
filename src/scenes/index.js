@@ -33,6 +33,7 @@ export const scenes = [
     title: 'Crow grudge',
     label: 'Arboretum',
     place: 'Washington Park, Seattle',
-    View: lazy(() => import('./arboretum/Arboretum')),
+    hint: 'Drag to look around',
+    View: lazy(() => import('../scenes3d/arboretum/Arboretum')),
   },
 ];

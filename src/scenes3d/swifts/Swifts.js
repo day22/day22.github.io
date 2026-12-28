@@ -1,6 +1,6 @@
 import React from 'react';
-import wide from '../../public/imgs/swifts-wide.jpg';
-import tall from '../../public/imgs/swifts-tall.jpg';
+import wide from '../../public/imgs/swifts-3d-wide.jpg';
+import tall from '../../public/imgs/swifts-3d-tall.jpg';
 import SceneView from '../../scenes/shared/SceneView';
 import { createScene } from './scene';
 import { createSound } from '../../scenes/swifts/sound';
