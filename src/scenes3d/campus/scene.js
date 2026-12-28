@@ -4,21 +4,21 @@ import { createLeaves } from '../shared/leaves';
 import { modelShader } from '../shared/model';
 import { createStage, isSmall } from '../shared/stage';
 import { crowModel } from '../shared/wings';
-import { buildGrove, fallingLeaves } from './grove';
+import { buildQuad, fallingPetals } from './quad';
 import { MIST, SKY, SUN, SURFACE } from './sky';
 import { buildWalker } from './walker';
 
 export const createScene = (canvas, options = {}) => {
   // Made on first use, so a browser without WebGL never gets that far.
   let made;
-  const grove = () => (made = made || buildGrove(isSmall()));
+  const quad = () => (made = made || buildQuad(isSmall()));
   return createStage(canvas, options, {
     sun: SUN,
     sky: SKY,
     mist: MIST,
-    exposure: 0.8,
+    exposure: 0.62,
     grade: 'c = pow(max(c, 0.0), vec3(1.12, 1.12, 1.12));',
-    shade: 1.5,
+    shade: 2,
     orbit: {
       target: new THREE.Vector3(0, 0.13, 0),
       turn: 0.06,
@@ -28,20 +28,20 @@ export const createScene = (canvas, options = {}) => {
       narrow: 0.34,
       fov: 38,
       drift: 0.07,
-      limits: { rise: [-0.09, 1.1], zoom: [0.36, 1.15] },
+      limits: { rise: [-0.09, 1.1], zoom: [0.36, 1.15], turn: 1.25 },
     },
     build(tools) {
       const { paint, keep, small } = tools;
       const clay = paint(modelShader(SURFACE));
       const walker = buildWalker(clay, keep);
       return {
-        solids: [new THREE.Mesh(keep(grove().model.build()), clay)],
-        leaves: [createLeaves(grove().leaves, tools), fallingLeaves(small ? 50 : 130, tools)],
+        solids: [new THREE.Mesh(keep(quad().model.build()), clay)],
+        leaves: [createLeaves(quad().leaves, tools), fallingPetals(small ? 130 : 340, tools)],
         actors: [walker.actor],
         frame: (time, dt, flock) => walker.move(time, dt, flock.walker),
       };
     },
-    flock: (small) => createFlock(small ? 48 : 96, { halfWidth: small ? 0.42 : 0.66, top: 0.68, solid: true }, () => grove().perches),
+    flock: (small) => createFlock(small ? 48 : 96, { halfWidth: small ? 0.42 : 0.66, top: 0.68, solid: true }, () => quad().perches),
     warmUp: 1,
     birds: {
       size: 0.05, model: crowModel(isSmall() ? 8 : 12), beat: [8, 5], roll: 0.25, perch: true, gloss: 0.035,

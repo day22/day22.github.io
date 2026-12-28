@@ -43,6 +43,8 @@ export function createLeaves(list, { paint, keep, still = false }) {
       vertex: `${shape} out vec3 vColor; out float vHeight;
         void main() {
           float seed; vec3 p = card(seed);
+          // Leaves right against the camera shrink away, so none fills the view.
+          p = mix(aAt.xyz, p, smoothstep(0.12, 0.5, distance(aAt.xyz, cameraPosition)));
           vHeight = p.y;
           vec3 n = normalize(aOut.xyz + vec3(0.0, 0.15, 0.0));
           vec3 view = normalize(p - cameraPosition);
