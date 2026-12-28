@@ -1,3 +1,4 @@
+import { apart } from '../shared/crowd';
 import { createWalker, TALL, TRAIL_Y } from './walker';
 
 // Crows with a grudge. They watch from the trees until the masked walker comes
@@ -148,7 +149,7 @@ export function createFlock(count, room, perchesFor, leaves = 0, random = Math.r
       }
       if (role[i] === SIT) {
         // Point at a crow and it goes for the walker.
-        if (falcon.force > 0.25 && Math.hypot(x - falcon.x, y - falcon.y) < 0.045) {
+        if (falcon.force > 0.25 && Math.hypot(...apart(falcon, x, y, pos[j + 2], bounds.solid)) < 0.045) {
           dive(i);
           mood.burst = Math.max(mood.burst, 0.6);
         } else if (time > until[i]) {
@@ -201,10 +202,12 @@ export function createFlock(count, room, perchesFor, leaves = 0, random = Math.r
         const reach = Math.min(0.3, bounds.halfWidth * 0.5) * (0.55 + own * 0.7);
         wx = (walker.x + Math.cos(a) * reach - x) * 2.4;
         wy = (0.24 + own * 0.16 + Math.sin(a * 1.7) * 0.06 - y) * 2.4;
-        const pace = Math.hypot(wx, wy);
+        if (bounds.solid) wz = (Math.sin(a) * reach - pos[j + 2]) * 2.4;
+        const pace = Math.hypot(wx, wy, bounds.solid ? wz : 0);
         if (pace > 0.32) {
           wx *= 0.32 / pace;
           wy *= 0.32 / pace;
+          if (bounds.solid) wz *= 0.32 / pace;
         }
         if (time > until[i]) {
           if (random() < 0.3) {

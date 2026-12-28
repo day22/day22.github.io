@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { MIRROR } from '../shared/glsl';
 import { ROCKS } from './rock';
 
 // Sea and beach as one surface. The sand rises toward us, the water lies over
@@ -58,20 +59,9 @@ export const seaShader = {
   vertex: `in vec3 position; out vec3 vPos; ${SHAPE}
     void main() { vec3 p = position; p.y = heightAt(p.xz); vPos = p; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }`,
   fragment: `in vec3 vPos;
-    uniform sampler2D uMirror; uniform mat4 uMirrorMatrix;
     ${SHAPE}
     const vec4 FEET[3] = vec4[3](${FEET.map((f) => `vec4(${f.map((n) => n.toFixed(4)).join(', ')})`).join(', ')});
-    vec3 mirrorAt(vec3 p, vec2 push) {
-      vec4 s = uMirrorMatrix * vec4(p.x, 0.0, p.z, 1.0);
-      return min(texture(uMirror, clamp(s.xy / s.w + push, 0.002, 0.998)).rgb, vec3(26.0));
-    }
-    // Rough water smears a reflection upright, toward the viewer.
-    vec3 smear(vec3 p, vec2 push, float tall) {
-      vec3 c = mirrorAt(p, push) * 0.4;
-      c += mirrorAt(p, push + vec2(0.0, tall)) * 0.2 + mirrorAt(p, push - vec2(0.0, tall)) * 0.2;
-      c += mirrorAt(p, push + vec2(0.0, tall * 2.3)) * 0.1 + mirrorAt(p, push - vec2(0.0, tall * 2.3)) * 0.1;
-      return c;
-    }
+    ${MIRROR}
     float chop(vec2 p) {
       float t = uTime;
       return noise(p * vec2(9.0, 21.0) + vec2(t * 0.3, -t * 0.9)) * 0.5 + noise(p * vec2(23.0, 47.0) + vec2(-t * 0.6, -t * 1.3)) * 0.3

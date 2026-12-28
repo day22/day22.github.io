@@ -1,19 +1,9 @@
 import * as THREE from 'three';
+import { STARLING } from './wings';
 
 // The flock as thousands of small winged models, each pointed along its own
 // flight. Positions come from the simulation; the shader adds the wingbeat, the
 // roll, and the light. Birds deep in the flock sit in the shade of the others.
-
-const HEAD = 0.8;
-const TAIL = -0.75;
-// x: along the wing, y: along the body, z: up
-const CORNERS = [
-  [0, 0.34, 0], [1, -0.3, 0], [0, -0.16, 0],
-  [0, 0.34, 0], [0, -0.16, 0], [-1, -0.3, 0],
-  [0, HEAD, 0], [-0.13, 0.1, 0], [0.13, 0.1, 0],
-  [-0.13, 0.1, 0], [0, TAIL, 0], [0.13, 0.1, 0],
-  [0, HEAD, 0], [0, 0.05, 0.13], [0, TAIL, 0],
-].flat();
 
 const MOVE = `
 in vec3 position;
@@ -28,31 +18,46 @@ uniform float uAhead;
 uniform float uSize;
 uniform float uPixel;   // how far one pixel reaches at a distance of one
 uniform float uRoll;
-vec3 lift;
+uniform vec2 uBeat;     // slowest wingbeat, and how much quicker some birds are
+uniform float uPerch;   // 1 when birds that stop are sitting on something
+in vec3 aOut;
+in float aWing;
+vec3 lift;              // the way this corner of the bird faces
 vec3 place(out vec3 centre) {
   // The simulation counts depth out to sea; the camera counts it toward us.
   vec3 v = vec3(aVel.xy, -aVel.z);
-  centre = vec3(aPos.xy, -aPos.z) + v * uAhead;
-  vec3 ahead = normalize(v + vec3(1e-5, 0.0, 0.0));
+  float sit = uPerch * (1.0 - smoothstep(0.004, 0.03, length(v)));
+  centre = vec3(aPos.xy, -aPos.z) + v * uAhead * (1.0 - sit);
+  float turn = aTrait * 40.0 + floor(uTime * 0.12 + aTrait * 9.0) * 1.7;
+  vec3 ahead = normalize(mix(normalize(v + vec3(1e-5, 0.0, 0.0)), normalize(vec3(cos(turn), 0.55, sin(turn))), sit));
   vec3 side = normalize(cross(ahead, vec3(0.0, 1.0, 0.001)));
   vec3 up = cross(side, ahead);
   // Whole bands of birds bank together, which sends dark ripples through.
   float wave = sin(dot(centre, vec3(7.0, 4.5, 5.5)) - uTime * 2.6 + sin(uTime * 0.31) * 3.0);
-  float roll = wave * uRoll + (aTrait - 0.5) * 0.5;
+  float roll = (wave * uRoll + (aTrait - 0.5) * 0.5) * (1.0 - sit);
   vec3 wing = side * cos(roll) + up * sin(roll);
-  lift = up * cos(roll) - side * sin(roll);
-  float beat = sin(uTime * (17.0 + aTrait * 9.0) + aTrait * 80.0);
+  vec3 top = up * cos(roll) - side * sin(roll);
+  lift = normalize(wing * aOut.x + ahead * aOut.y + top * aOut.z);
+  float beat = sin(uTime * (uBeat.x + aTrait * uBeat.y) + aTrait * 80.0 - aWing * 0.6 * uPerch);
   float far = distance(centre, cameraPosition);
   float size = max(uSize, uPixel * far * 1.15) * (0.82 + aTrait * 0.36);
-  float out_ = abs(position.x);
-  return centre + size * (wing * position.x * (0.86 + 0.14 * beat) + ahead * position.y
-       + lift * (position.z + out_ * (0.12 + beat * 0.52)));
+  // Sitting birds tuck their wings along their sides.
+  vec3 q = position;
+  float tuck = sit * step(0.001, aWing);
+  q.x = mix(q.x * (0.86 + 0.14 * beat), sign(q.x) * (0.125 - aWing * 0.07), tuck);
+  q.y -= aWing * 0.5 * tuck;
+  q.z += aWing * (0.12 + beat * 0.52) * (1.0 - tuck) + tuck * 0.03;
+  // Stand on the perch, not in it.
+  centre += vec3(0.0, size * 0.14 * sit, 0.0);
+  return centre + size * (wing * q.x + ahead * q.y + top * q.z);
 }
 `;
 
-export function createBirds({ flock, count, size, roll = 0.75, color, glow, shared, sky }) {
+export function createBirds({ flock, count, size, roll = 0.75, beat = [17, 9], perch = false, model = STARLING, color, glow, gloss = 0, shared, sky }) {
   const geometry = new THREE.InstancedBufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(CORNERS, 3));
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(model.flatMap(({ at }) => at), 3));
+  geometry.setAttribute('aOut', new THREE.Float32BufferAttribute(model.flatMap(({ out }) => out), 3));
+  geometry.setAttribute('aWing', new THREE.Float32BufferAttribute(model.map(({ wing }) => wing), 1));
   const pos = new THREE.InstancedBufferAttribute(flock.pos, 3).setUsage(THREE.DynamicDrawUsage);
   const vel = new THREE.InstancedBufferAttribute(flock.vel, 3).setUsage(THREE.DynamicDrawUsage);
   geometry.setAttribute('aPos', pos);
@@ -60,7 +65,7 @@ export function createBirds({ flock, count, size, roll = 0.75, color, glow, shar
   geometry.setAttribute('aTrait', new THREE.InstancedBufferAttribute(flock.trait, 1));
   geometry.instanceCount = count;
 
-  const own = { uAhead: { value: 0 }, uSize: { value: size }, uRoll: { value: roll } };
+  const own = { uAhead: { value: 0 }, uSize: { value: size }, uRoll: { value: roll }, uBeat: { value: new THREE.Vector2(...beat) }, uPerch: { value: perch ? 1 : 0 } };
   const material = new THREE.RawShaderMaterial({
     glslVersion: THREE.GLSL3,
     side: THREE.DoubleSide,
@@ -84,9 +89,10 @@ export function createBirds({ flock, count, size, roll = 0.75, color, glow, shar
         open /= 3.0;
         float facing = abs(dot(lift, SUN));
         float behind = pow(max(dot(view, SUN), 0.0), 5.0);
-        vec3 c = ${color} * (skyLight(vec3(0.0, 1.0, 0.0)) * 0.55 + SUNLIGHT * open * (0.18 + facing * 0.7) * (1.0 - behind * 0.8));
+        vec3 c = ${color} * (skyLight(${perch ? 'lift' : 'vec3(0.0, 1.0, 0.0)'}) * 0.55 + SUNLIGHT * open * (0.18 + facing * 0.7) * (1.0 - behind * 0.8));
         // Light through the feathers when the sun is behind them.
-        c += SUNLIGHT * ${glow} * behind * open * abs(position.x);
+        c += SUNLIGHT * ${glow} * behind * open * aWing;
+        c += (skyLight(reflect(view, lift)) * 0.5 + SUNLIGHT * open * pow(max(dot(reflect(view, lift), SUN), 0.0), 12.0) * 0.5) * ${gloss.toFixed(3)};
         vColor = haze(c, p);
         gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
       }`,

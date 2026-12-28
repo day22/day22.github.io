@@ -64,6 +64,7 @@ vec3 haze(vec3 c, vec3 p) {
   vec3 ray = p - cameraPosition;
   float far = length(ray);
   vec3 d = ray / far;
+  far = max(far - uExtra, 0.0);
   return mix(c, air(normalize(vec3(d.x, 0.02, d.z))), 1.0 - exp(-far * 0.030));
 }
 `;

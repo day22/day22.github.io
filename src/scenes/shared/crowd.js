@@ -12,6 +12,23 @@ const TABLE = Float32Array.from({ length: WAVES }, (_, i) => Math.sin((i / WAVES
 const TO_TABLE = WAVES / (Math.PI * 2);
 export const sin = (a) => TABLE[(a * TO_TABLE) & (WAVES - 1)];
 
+// How far a bird is from a threat. On a flat picture depth doesn't count. In a
+// solid (3D) scene it does, and the cursor is a line into the scene.
+const gap = [0, 0, 0];
+export const apart = (threat, x, y, z, solid) => {
+  gap[0] = x - threat.x;
+  gap[1] = y - threat.y;
+  gap[2] = solid ? z - (threat.z || 0) : 0;
+  if (threat.ray) {
+    const [ox, oy, oz, dx, dy, dz] = threat.ray;
+    const s = (x - ox) * dx + (y - oy) * dy + (z - oz) * dz;
+    gap[0] = x - ox - dx * s;
+    gap[1] = y - oy - dy * s;
+    gap[2] = z - oz - dz * s;
+  }
+  return gap;
+};
+
 export function createCrowd({ halfWidth, top, depth }) {
   const ox = halfWidth + MARGIN;
   const oz = depth + 0.2;

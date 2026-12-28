@@ -1,4 +1,4 @@
-import { createCrowd, sin } from '../shared/crowd';
+import { apart, createCrowd, sin } from '../shared/crowd';
 import { createHawk } from './hawk';
 import { MOUTH } from './school';
 
@@ -174,14 +174,13 @@ export function createFlock(count, room, random = Math.random) {
 
       for (let k = 0; k < threats.length; k += 1) {
         const threat = threats[k];
-        const qx = x - threat.x;
-        const qy = y - threat.y;
-        const d = Math.sqrt(qx * qx + qy * qy) + 1e-4;
+        const [qx, qy, qz] = apart(threat, x, y, z, bounds.solid);
+        const d = Math.sqrt(qx * qx + qy * qy + qz * qz) + 1e-4;
         if (d < 0.22) {
           const scare = (1 - d / 0.22) ** 2 * 10 * threat.force * dt;
           vx += (qx / d) * scare;
           vy += (qy / d) * scare;
-          vz += (z >= 0 ? 1 : -1) * scare * 0.4;
+          vz += bounds.solid ? (qz / d) * scare : (z >= 0 ? 1 : -1) * scare * 0.4;
           // A bird spooked out of the funnel goes round again.
           if (pour && y > MOUTH.y + 0.02 && random() < 0.08) role[i] = WHEELING;
         }

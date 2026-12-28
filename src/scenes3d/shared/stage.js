@@ -16,6 +16,8 @@ import { createOrbit } from './orbit';
 //   orbit      where the camera starts and how far it may go
 //   build      (tools) => { solids, still }: meshes that cast shadows, and
 //              meshes that only show. Solids carry userData.caster.
+//   build may also return leaves (from leaves.js) and actors: groups that move.
+//              frame(time, dt, flock) moves them.
 //   flock      () => the birds; birds: { count, size, color, glow }
 //   mist       GLSL float mist(vec3 p)
 //   uniforms   (time, flock) => extra numbers for the shaders
@@ -70,6 +72,7 @@ export function createStage(canvas, { onLost }, def) {
     uMirrorMatrix: { value: new THREE.Matrix4() },
     uClip: { value: 0 },
     uPixel: { value: 0.001 },
+    uExtra: { value: 0 },
   };
   Object.keys(def.uniforms(0)).forEach((name) => {
     shared[name] = { value: 0 };
@@ -79,6 +82,7 @@ export function createStage(canvas, { onLost }, def) {
     ${NOISE}
     ${SHADOW}
     uniform float uTime;
+    uniform float uExtra;
     const vec3 SUN = vec3(${sun.toArray().map((n) => n.toFixed(6)).join(', ')});
     ${def.sky}
   `;
@@ -114,7 +118,7 @@ export function createStage(canvas, { onLost }, def) {
   world.add(dome);
 
   const plain = keep(new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
-  const { solids, still = [], water } = def.build({ paint, keep, small });
+  const { solids, leaves = [], actors = [], frame: act, water } = def.build({ paint, keep, small });
   solids.forEach((mesh) => {
     world.add(mesh);
     const double = new THREE.Mesh(mesh.geometry, plain);
@@ -123,7 +127,24 @@ export function createStage(canvas, { onLost }, def) {
     double.scale.copy(mesh.scale);
     casters.add(double);
   });
-  still.forEach((mesh) => world.add(mesh));
+  leaves.forEach(({ mesh, caster }) => {
+    world.add(mesh);
+    casters.add(caster);
+  });
+  // Moving things cast shadows through a double that copies them every frame.
+  const doubles = [];
+  actors.forEach((actor) => {
+    world.add(actor);
+    actor.traverse((part) => {
+      if (!part.isMesh) return;
+      part.frustumCulled = false;
+      const double = new THREE.Mesh(part.geometry, plain);
+      double.matrixAutoUpdate = false;
+      double.frustumCulled = false;
+      casters.add(double);
+      doubles.push([double, part, actor]);
+    });
+  });
   if (water) world.add(water);
 
   const flock = def.flock(small);
@@ -167,7 +188,8 @@ export function createStage(canvas, { onLost }, def) {
     void main() {
       vec4 end = uBack * vec4(vUv * 2.0 - 1.0, texture(uDepth, vUv).r * 2.0 - 1.0, 1.0);
       vec3 ray = end.xyz / end.w - uEye;
-      float far = min(length(ray), 5.5);
+      float start = min(uExtra, length(ray));
+      float far = min(length(ray) - start, 5.5);
       vec3 dir = normalize(ray);
       const int STEPS = ${small ? 20 : 34};
       float slice = far / float(STEPS);
@@ -177,7 +199,7 @@ export function createStage(canvas, { onLost }, def) {
       float phase = 0.022 + 0.085 * pow(max(mu, 0.0), 3.0) + 0.26 * pow(max(mu, 0.0), 24.0);
       float sum = 0.0, thick = 0.0;
       for (int i = 0; i < STEPS; i++) {
-        vec3 p = uEye + dir * slice * (float(i) + jitter);
+        vec3 p = uEye + dir * (start + slice * (float(i) + jitter));
         float d = mist(p) * slice;
         thick += d;
         sum += d * sunAt(p, 0.003) * exp(-thick * 0.8);
@@ -222,7 +244,10 @@ export function createStage(canvas, { onLost }, def) {
     // The filmic curve, with shadows leaning violet and lights leaning gold
     vec3 film(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
     void main() {
-      vec3 c = texture(uMain, vUv).rgb + texture(uShafts, vUv).rgb;
+      vec3 c = texture(uMain, vUv).rgb;
+      // A stray bad pixel borrows its neighbor's color.
+      if (!(c.r + c.g + c.b >= 0.0 && c.r + c.g + c.b < 1e4)) c = texelFetch(uMain, ivec2(gl_FragCoord.xy) + ivec2(2, 0), 0).rgb;
+      c += texture(uShafts, vUv).rgb;
       c += max(texture(uBloom, vUv).rgb * 0.045 - 0.012, 0.0);
       vec2 off = (vUv - 0.5) * vec2(min(uAspect, 1.4), 1.0);
       c *= 1.0 - dot(off, off) * 0.62;
@@ -328,6 +353,7 @@ export function createStage(canvas, { onLost }, def) {
     time += dt;
     shared.uTime.value = time;
     orbit.update(camera, dt);
+    shared.uExtra.value = orbit.extra * 0.85;
 
     // The cursor is a falcon: a line through the scene the birds avoid.
     const { hover } = orbit;
@@ -353,6 +379,15 @@ export function createStage(canvas, { onLost }, def) {
     Object.entries(def.uniforms(time, flock)).forEach(([name, value]) => {
       shared[name].value = value;
     });
+    if (act) {
+      act(time, dt, flock);
+      world.updateMatrixWorld();
+      doubles.forEach(([double, part, actor]) => {
+        double.visible = part.visible && actor.visible && part.parent.visible;
+        double.matrix.copy(part.matrixWorld);
+        double.matrixWorldNeedsUpdate = true;
+      });
+    }
     draw();
     if (onFrame) onFrame({ time, mood: flock.mood, half: 1 });
 

@@ -2,7 +2,7 @@
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
-export function createOrbit(canvas, { target, turn, rise, distance, limits, drift = 0.1 }) {
+export function createOrbit(canvas, { target, turn, rise, distance, limits, drift = 0.1, floor = 0.13, narrow = 0.62 }) {
   const goal = { turn, rise, zoom: 1 };
   const now = { ...goal };
   const pointers = new Map();
@@ -72,6 +72,7 @@ export function createOrbit(canvas, { target, turn, rise, distance, limits, drif
 
   return {
     hover,
+    extra: 0,
     update(camera, dt) {
       time += dt;
       idle += dt;
@@ -86,17 +87,23 @@ export function createOrbit(canvas, { target, turn, rise, distance, limits, drif
       now.zoom += (goal.zoom - now.zoom) * ease;
       // A slow sway, as if filmed from a boat, that rests while you steer.
       const calm = clamp((idle - 0.5) / 4, 0, 1);
+      if (limits.turn) {
+        goal.turn = clamp(goal.turn, turn - limits.turn, turn + limits.turn);
+        now.turn = clamp(now.turn, turn - limits.turn - 0.05, turn + limits.turn + 0.05);
+      }
       const a = now.turn + Math.sin(time * 0.09) * drift * calm;
       const e = now.rise + Math.sin(time * 0.13 + 1) * 0.014 * calm;
       // Narrow screens step back, so the whole scene still fits across.
       // They also stand a little higher, to see over the water.
-      const low = Math.min(0.32, 0.13 / Math.min(1, camera.aspect) ** 0.9);
-      const back = distance * now.zoom * Math.max(1, (1.45 / camera.aspect) ** 0.62);
+      const low = Math.min(0.32, floor / Math.min(1, camera.aspect) ** 0.9);
+      const back = distance * now.zoom * Math.max(1, (1.45 / camera.aspect) ** narrow);
       camera.position.set(
         target.x + Math.sin(a) * Math.cos(e) * back,
         Math.max(low, target.y + Math.sin(e) * back),
         target.z + Math.cos(a) * Math.cos(e) * back
       );
+      // How much further back than on a wide screen. Air that near is left clear.
+      this.extra = Math.max(0, back - distance);
       camera.lookAt(target);
       camera.updateMatrixWorld();
     },

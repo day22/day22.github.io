@@ -1,4 +1,4 @@
-import { createCrowd, sin } from '../shared/crowd';
+import { apart, createCrowd, sin } from '../shared/crowd';
 
 // Crows coming in to roost. They arrive in long loose rivers, mill over the
 // city, and drop into the bare trees. Every so often a tree empties at once:
@@ -40,7 +40,9 @@ export function createFlock(count, room, perchesFor, random = Math.random) {
 
   // Perches are picked on the picture, so undo the perspective to fly to them.
   const place = () => {
-    perches = perchesFor(bounds.halfWidth, bounds.top).map(({ x, y, tree, close }) => {
+    perches = perchesFor(bounds.halfWidth, bounds.top).map((perch) => {
+      if (bounds.solid) return perch; // already where it belongs
+      const { x, y, tree, close } = perch;
       const z = close ? NEAR_Z : FAR_Z;
       const grow = (EYE + z) / EYE;
       return { x: x * grow, y: y * grow, z, tree };
@@ -172,7 +174,8 @@ export function createFlock(count, room, perchesFor, random = Math.random) {
         const p = perches[perchOf[i]];
         const grow = EYE / (EYE + z);
         const scared =
-          falcon.force > 0.25 && Math.hypot(x * grow - falcon.x, y * grow - falcon.y) < 0.075 + own * 0.05;
+          falcon.force > 0.25 &&
+          (bounds.solid ? Math.hypot(...apart(falcon, x, y, z, true)) : Math.hypot(x * grow - falcon.x, y * grow - falcon.y)) < 0.075 + own * 0.05;
         const swept =
           alarm && p.tree === alarm.tree && own < alarm.share &&
           time - alarm.at > Math.hypot(x - alarm.x, y - alarm.y) * 1.7 + own * 0.35;
@@ -295,13 +298,13 @@ export function createFlock(count, room, perchesFor, random = Math.random) {
 
       if (falcon.force > 0.01) {
         const grow = EYE / (EYE + z);
-        const qx = x * grow - falcon.x;
-        const qy = y * grow - falcon.y;
-        const d = Math.sqrt(qx * qx + qy * qy) + 1e-4;
+        const [qx, qy, qz] = bounds.solid ? apart(falcon, x, y, z, true) : [x * grow - falcon.x, y * grow - falcon.y, 0];
+        const d = Math.sqrt(qx * qx + qy * qy + qz * qz) + 1e-4;
         if (d < 0.2) {
           const scare = (1 - d / 0.2) ** 2 * 6 * falcon.force * dt;
           vx += (qx / d) * scare;
           vy += (qy / d) * scare;
+          vz += (qz / d) * scare;
         }
       }
 

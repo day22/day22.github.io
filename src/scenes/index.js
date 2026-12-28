@@ -17,7 +17,8 @@ export const scenes = [
     title: 'Chapman swifts',
     label: 'Swifts',
     place: 'Northwest Portland',
-    View: lazy(() => import('./swifts/Swifts')),
+    hint: 'Drag to look around',
+    View: lazy(() => import('../scenes3d/swifts/Swifts')),
   },
   {
     slug: 'downtown-crows',

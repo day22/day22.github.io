@@ -1,4 +1,4 @@
-import { createCrowd, sin } from '../shared/crowd';
+import { apart, createCrowd, sin } from '../shared/crowd';
 
 // The flock as a liquid. Every bird steers by the crowd around it: match its heading,
 // close up where it is thin, spread where it is packed. That is what makes the
@@ -189,17 +189,7 @@ export function createFlock(count, { halfWidth, top, depth = DEPTH, obstacles = 
       }
 
       if (falcon.force > 0.01) {
-        let qx = x - falcon.x;
-        let qy = y - falcon.y;
-        let qz = 0;
-        if (falcon.ray) {
-          // In 3D the cursor is a line into the scene.
-          const [ox, oy, oz, dx, dy, dz] = falcon.ray;
-          const s = (x - ox) * dx + (y - oy) * dy + (z - oz) * dz;
-          qx = x - ox - dx * s;
-          qy = y - oy - dy * s;
-          qz = z - oz - dz * s;
-        }
+        const [qx, qy, qz] = apart(falcon, x, y, z);
         const d = Math.sqrt(qx * qx + qy * qy + qz * qz) + 1e-4;
         if (d < falconR) {
           const scare = (1 - d / falconR) ** 2 * 9 * falcon.force;

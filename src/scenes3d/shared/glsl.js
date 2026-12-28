@@ -59,3 +59,19 @@ float softSun(vec3 p, float bias, float spread, float turn) {
   return sum / 20.0;
 }
 `;
+
+// Reads the mirrored view, for water at a height of zero.
+export const MIRROR = `
+uniform sampler2D uMirror; uniform mat4 uMirrorMatrix;
+vec3 mirrorAt(vec3 p, vec2 push) {
+  vec4 s = uMirrorMatrix * vec4(p.x, 0.0, p.z, 1.0);
+  return min(texture(uMirror, clamp(s.xy / s.w + push, 0.002, 0.998)).rgb, vec3(26.0));
+}
+// Rough water smears a reflection upright, toward the viewer.
+vec3 smear(vec3 p, vec2 push, float tall) {
+  vec3 c = mirrorAt(p, push) * 0.4;
+  c += mirrorAt(p, push + vec2(0.0, tall)) * 0.2 + mirrorAt(p, push - vec2(0.0, tall)) * 0.2;
+  c += mirrorAt(p, push + vec2(0.0, tall * 2.3)) * 0.1 + mirrorAt(p, push - vec2(0.0, tall * 2.3)) * 0.1;
+  return c;
+}
+`;
