@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { TALL, TRAIL_Y } from '../../scenes/arboretum/walker';
+import { createSpan } from '../shared/limbs';
 import { createModel, rgb } from '../shared/model';
 
 // The walker as a small jointed puppet in a rain jacket and a rubber Dick Cheney
@@ -87,15 +88,7 @@ export function buildWalker(material, keep) {
     });
     return mesh;
   };
-  const UP = new THREE.Vector3(0, 1, 0);
-  const way = new THREE.Vector3();
-  const span = (mesh, a, b) => {
-    way.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
-    const long = way.length() || 1e-4;
-    mesh.position.set(...a);
-    mesh.quaternion.setFromUnitVectors(UP, way.divideScalar(long));
-    mesh.scale.set(1, long, 1);
-  };
+  const span = createSpan();
   // Bends a two-part limb so its end reaches as near the target as it can.
   const bend = (upper, lower, from, to, piece, knee) => {
     const dx = to[0] - from[0];
