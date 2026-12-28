@@ -6,13 +6,15 @@ import { createCrowd, sin } from '../shared/crowd';
 //
 // Units: x is 0 at the middle of the picture, y is height above the horizon,
 // z is depth (positive is further out to sea).
+//
+// The 3D version gives it a deeper room, and obstacles to stream around.
 
 const FLOOR = 0.1; // lowest height the birds are happy at
 const CRUISE = 0.29; // units per second
 const MAX_STEP = 1 / 30;
 const DEPTH = 0.55;
 
-export function createFlock(count, { halfWidth, top }, random = Math.random) {
+export function createFlock(count, { halfWidth, top, depth = DEPTH, obstacles = [] }, random = Math.random) {
   const pos = new Float32Array(count * 3);
   const vel = new Float32Array(count * 3);
   // Every bird is a little different, or the flock moves like one solid thing.
@@ -24,12 +26,13 @@ export function createFlock(count, { halfWidth, top }, random = Math.random) {
   let time = random() * 100;
 
   const allocate = () => {
-    crowd = createCrowd({ ...bounds, depth: DEPTH });
+    crowd = createCrowd({ ...bounds, depth });
   };
   allocate();
 
   // Three slow leaders. The flock is drawn to them, so it pulls apart when
   // they separate and pours back together when they meet.
+  const roomy = depth / DEPTH;
   const lobes = [0, 1, 2].map(() => ({ x: 0, y: 0, z: 0 }));
   const moveLobes = () => {
     const w = Math.min(bounds.halfWidth * 0.62, 0.85);
@@ -44,7 +47,18 @@ export function createFlock(count, { halfWidth, top }, random = Math.random) {
       const a = t * 1.9 + (i * Math.PI * 2) / 3;
       lobe.x = cx + Math.cos(a) * w * 0.46 * spread;
       lobe.y = cy + Math.sin(a * 1.4) * rise * 0.75 * spread;
-      lobe.z = cz + Math.sin(a) * 0.2;
+      lobe.z = (cz + Math.sin(a) * 0.2) * roomy;
+      // A leader never leads into a rock.
+      obstacles.forEach((o) => {
+        const q = [(lobe.x - o.x) / o.rx, lobe.y / o.ry, (lobe.z - o.z) / o.rz];
+        const d = Math.hypot(...q);
+        if (d < 1.45) {
+          const out = 1.45 / d;
+          lobe.x = o.x + q[0] * out * o.rx;
+          lobe.y = q[1] * out * o.ry;
+          lobe.z = o.z + q[2] * out * o.rz;
+        }
+      });
     });
   };
 
@@ -148,21 +162,50 @@ export function createFlock(count, { halfWidth, top }, random = Math.random) {
       if (y < FLOOR) ay += (FLOOR - y) * 26;
       const ceiling = bounds.top * 0.8;
       if (y > ceiling) ay -= (y - ceiling) * 24;
-      if (z > DEPTH) az -= (z - DEPTH) * 12;
-      if (z < -DEPTH) az += (-DEPTH - z) * 12;
+      if (z > depth) az -= (z - depth) * 12;
+      if (z < -depth) az += (-depth - z) * 12;
       const wall = bounds.halfWidth * 0.95;
       if (x > wall) ax -= (x - wall) * 9;
       if (x < -wall) ax += (-wall - x) * 9;
 
+      for (let k = 0; k < obstacles.length; k += 1) {
+        const o = obstacles[k];
+        const qx = (x - o.x) / o.rx;
+        const qy = y / o.ry;
+        const qz = (z - o.z) / o.rz;
+        const d = Math.sqrt(qx * qx + qy * qy + qz * qz) + 1e-4;
+        if (d < 1.4) {
+          // Slide over the surface: lose only the speed that heads inward.
+          const nx = qx / d;
+          const ny = qy / d;
+          const nz = qz / d;
+          const into = vx * nx + vy * ny + vz * nz;
+          const grip = (1.4 - d) * 2.5;
+          const shove = grip * 2.6 - (into < 0 ? into * Math.min(1, grip) * 9 : 0);
+          ax += nx * shove;
+          ay += ny * shove;
+          az += nz * shove;
+        }
+      }
+
       if (falcon.force > 0.01) {
-        const qx = x - falcon.x;
-        const qy = y - falcon.y;
-        const d = Math.sqrt(qx * qx + qy * qy) + 1e-4;
+        let qx = x - falcon.x;
+        let qy = y - falcon.y;
+        let qz = 0;
+        if (falcon.ray) {
+          // In 3D the cursor is a line into the scene.
+          const [ox, oy, oz, dx, dy, dz] = falcon.ray;
+          const s = (x - ox) * dx + (y - oy) * dy + (z - oz) * dz;
+          qx = x - ox - dx * s;
+          qy = y - oy - dy * s;
+          qz = z - oz - dz * s;
+        }
+        const d = Math.sqrt(qx * qx + qy * qy + qz * qz) + 1e-4;
         if (d < falconR) {
           const scare = (1 - d / falconR) ** 2 * 9 * falcon.force;
           ax += (qx / d) * scare;
           ay += (qy / d) * scare;
-          az += (z >= 0 ? 1 : -1) * scare * 0.3;
+          az += falcon.ray ? (qz / d) * scare : (z >= 0 ? 1 : -1) * scare * 0.3;
         }
       }
 

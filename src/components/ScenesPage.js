@@ -10,7 +10,7 @@ const COVER = 420; // milliseconds for the loader to fade in over the old scene
 const ScenesPage = () => {
   const { hash } = useLocation();
   const scene = scenes.find(({ slug }) => slug === hash.slice(1)) || scenes[0];
-  const { slug, title, place } = scene;
+  const { slug, title, place, hint } = scene;
   const [calm] = useState(prefersReducedMotion);
   // The scene on the page. It trails the chosen one until the loader covers it.
   const [shown, setShown] = useState(calm ? scene : null);
@@ -58,6 +58,7 @@ const ScenesPage = () => {
       <div className="scene-caption">
         <h1>{title}</h1>
         <p>{place}</p>
+        {hint && live && arrived && <p className="scene-hint">{hint}</p>}
       </div>
       <nav className="scene-switcher" aria-label="Choose a scene">
         {scenes.map((item) => (

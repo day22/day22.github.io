@@ -180,6 +180,11 @@
   color: #ecd3cf;
 }
 
+.scene-caption .scene-hint {
+  font-size: 14px;
+  opacity: 0.85;
+}
+
 .scene-sound,
 .scene-switcher {
   min-height: 44px;

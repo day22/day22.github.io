@@ -46,5 +46,10 @@
   },
   "devDependencies": {
     "gh-pages": "^6.1.1"
+  },
+  "jest": {
+    "moduleNameMapper": {
+      "^three$": "<rootDir>/src/scenes3d/shared/three.stub.js"
+    }
   }
 }

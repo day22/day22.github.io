@@ -9,7 +9,8 @@ export const scenes = [
     title: 'Haystack Rock',
     label: 'Haystack Rock',
     place: 'Cannon Beach, Oregon',
-    View: lazy(() => import('./haystack/Haystack')),
+    hint: 'Drag to look around',
+    View: lazy(() => import('../scenes3d/haystack/Haystack')),
   },
   {
     slug: 'chapman-swifts',
