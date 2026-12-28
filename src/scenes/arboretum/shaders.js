@@ -2,6 +2,14 @@ import { NOISE } from '../shared/glsl';
 
 export const HORIZON = 0.35; // the far edge of the meadow, as a fraction of the picture
 
+const STIR = `
+// The big trees stir in the breeze, and the crows in them.
+vec2 stir(vec2 q) {
+  float a = uTime * 0.9 + q.x * 5.0 + q.y * 3.0;
+  return vec2(sin(a) + 0.4 * sin(a * 2.3), 0.35 * sin(a * 1.4)) * 0.0022 * smoothstep(0.08, 0.45, q.y);
+}
+`;
+
 export const sceneFragment = `#version 300 es
 precision highp float;
 uniform vec2 uRes;
@@ -25,6 +33,7 @@ out vec4 outColor;
 ${NOISE}
 const float HORIZON = ${HORIZON};
 
+${STIR}
 vec3 over(vec3 c, sampler2D map, vec4 box, vec2 q) {
   vec2 uv = (q - box.xy) * box.zw;
   vec2 inside = step(vec2(0.0), uv) * step(uv, vec2(1.0));
@@ -46,7 +55,7 @@ void main() {
   vec2 sun = vec2(uHalf * 0.42, 0.42);
   float away = length(q - sun);
   c += vec3(0.30, 0.20, 0.06) * exp(-away * 3.4);
-  c = mix(c, vec3(1.0, 0.97, 0.85), smoothstep(0.052, 0.048, away) * 0.9);
+  c = mix(c, vec3(1.0, 0.97, 0.85), smoothstep(0.056, 0.036, away) * 0.9);
 
   c = over(c, uBackMap, uBackBox, q - vec2(uPan.x * 0.005, 0.0));
   // Mist low between the far trees
@@ -55,14 +64,14 @@ void main() {
 
   vec2 field = vec2(near.x, max(near.y, uGroundBox.y + 0.004));
   c = over(c, uGroundMap, uGroundBox, field);
-  c = over(c, uTreeLMap, uTreeLBox, near);
-  c = over(c, uTreeRMap, uTreeRBox, near);
+  c = over(c, uTreeLMap, uTreeLBox, near - stir(near));
+  c = over(c, uTreeRMap, uTreeRBox, near - stir(near));
 
   // Sunbeams slanting through the leaves
   vec2 ray = q - sun;
   float slant = atan(ray.x, -ray.y);
   float beams = noise(vec2(slant * 9.0, uTime * 0.12)) * noise(vec2(slant * 21.0 + 4.0, uTime * 0.09));
-  c += vec3(1.0, 0.80, 0.42) * smoothstep(0.22, 0.7, beams) * mix(0.10, 0.26, smoothstep(-0.05, 0.3, q.y)) * smoothstep(1.1, 0.2, away) * smoothstep(0.03, 0.2, away);
+  c += vec3(1.0, 0.80, 0.42) * smoothstep(0.22, 0.7, beams) * smoothstep(3.1, 2.6, abs(slant)) * mix(0.10, 0.26, smoothstep(-0.05, 0.3, q.y)) * smoothstep(1.1, 0.2, away) * smoothstep(0.03, 0.2, away);
 
   c = over(c, uWalkerMap, uWalkerBox, near);
   // Shade gathering at our feet, then the ferns
@@ -95,6 +104,7 @@ uniform float uWalkerX;
 out vec4 vColor;
 const float HORIZON = ${HORIZON};
 
+${STIR}
 vec2 turn(vec2 p, float a) { float s = sin(a), c = cos(a); return vec2(p.x * c - p.y * s, p.x * s + p.y * c); }
 
 void main() {
@@ -148,6 +158,7 @@ void main() {
   }
 
   vec2 at = pos.xy + q * size * show;
+  if (sitting && pos.z < 0.3) at += stir(pos.xy);
   at.x += uPan.x * mix(0.016, 0.005, clamp(pos.z, 0.0, 1.0));
   vColor = vec4(tone, 1.0);
   gl_Position = vec4(at.x / uHalf, (at.y * uScale + HORIZON) * 2.0 - 1.0, 0.0, 1.0);

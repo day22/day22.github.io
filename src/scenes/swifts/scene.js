@@ -1,5 +1,7 @@
 import { createStage, isSmall } from '../shared/stage';
+import { createFans, FANS } from './fans';
 import { createFlock } from './flock';
+import { HAWK_SIZE, paintHawk } from './hawk';
 import { HILL, paintHill, paintSchool, SCHOOL } from './school';
 import { birdVertex, HORIZON, sceneFragment } from './shaders';
 
@@ -7,6 +9,10 @@ const box = ({ left, bottom, width, height }) => [left, bottom, width, height];
 
 export const createScene = (canvas, options = {}) => {
   const width = isSmall() ? 2048 : 4096;
+  const sketch = document.createElement('canvas');
+  sketch.width = 256;
+  sketch.height = 256;
+  const g = sketch.getContext('2d');
   return createStage(canvas, options, {
     horizon: HORIZON,
     fit: 1.1,
@@ -14,6 +20,17 @@ export const createScene = (canvas, options = {}) => {
     layers: [
       { name: 'School', canvas: paintSchool(width), box: () => box(SCHOOL) },
       { name: 'Hill', canvas: paintHill(width), box: () => box(HILL) },
+      { name: 'Fans', ...createFans(isSmall() ? 1400 : 2800), box: () => box(FANS) },
+      {
+        name: 'Hawk',
+        canvas: sketch,
+        box: (view, { hawk }) => [hawk.x - HAWK_SIZE / 2, hawk.y - HAWK_SIZE / 2, HAWK_SIZE, HAWK_SIZE],
+        repaint: ({ hawk }, time) => {
+          if (!hawk.flying) return false;
+          paintHawk(g, hawk, time);
+          return true;
+        },
+      },
     ],
     flock: createFlock,
     warmUp: 9,

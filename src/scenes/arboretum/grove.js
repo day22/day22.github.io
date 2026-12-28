@@ -7,6 +7,27 @@ import { seeded } from '../shared/random';
 
 const pick = (random, list) => list[Math.floor(random() * list.length)];
 
+// Short bare branches poking out of the leaves, for crows to sit on.
+const twigs = ({ g, scale, X, Y }, spots, reach, color) => {
+  g.strokeStyle = color;
+  g.lineCap = 'round';
+  spots.forEach(([x, y], i) => {
+    const way = i % 2 ? 1 : -1;
+    const foot = y - 0.0028;
+    const tilt = 1 + Math.sin(i * 2.7) * 1.1; // no two at quite the same angle
+    const stroke = (thick, points) => {
+      g.lineWidth = thick * scale;
+      g.beginPath();
+      g.moveTo(X(x + points[0][0] * reach * way), Y(foot + points[0][1] * tilt * reach));
+      g.quadraticCurveTo(X(x), Y(foot), X(x + points[1][0] * reach * way), Y(foot + points[1][1] * reach));
+      g.stroke();
+    };
+    stroke(reach * 0.11, [[-1.2, -0.42], [0.55, 0.03]]);
+    stroke(reach * 0.075, [[-0.5, -0.1], [1.05, 0.12]]);
+    stroke(reach * 0.05, [[0.4, 0.0], [0.85, 0.42]]);
+  });
+};
+
 // A clump of foliage: small leaves, dark underneath and bright on top.
 const clump = ({ g, scale, X, Y }, random, x, y, r, [dark, mid, light], leaf = 0.007, fill = 1) => {
   const pass = (color, n, up, reach) => {
@@ -124,6 +145,8 @@ export function paintBack(width) {
   maple(1.1, 0.32, RED, 13);
   maple(-1.12, 0.34, GOLD, 71);
 
+  twigs(board, perches, 0.014, '#5b4038');
+
   // Azaleas at the meadow's edge
   for (let x = -1.3; x < 1.3; x += 0.05 + random() * 0.05) {
     clump(board, random, x, 0.0, 0.026 + random() * 0.02, random() < 0.6 ? GREEN : pick(random, [RED, FLAME, GOLD]), 0.0052);
@@ -155,7 +178,10 @@ export function paintGround(width) {
   strip((x) => 0.004 + Math.sin(x * 5) * 0.004, () => -0.99, meadow);
 
   // Long tree shadows across the grass
-  g.fillStyle = 'rgba(62, 88, 56, 0.28)';
+  const shade = g.createLinearGradient(0, Y(0), 0, Y(-0.104));
+  shade.addColorStop(0, 'rgba(62, 88, 56, 0.4)');
+  shade.addColorStop(1, 'rgba(62, 88, 56, 0.02)');
+  g.fillStyle = shade;
   for (let i = 0; i < 9; i += 1) {
     const x = -1.35 + i * 0.32 + random() * 0.1;
     g.beginPath();
@@ -236,19 +262,31 @@ export function paintNearTree(side, width) {
   g.fill();
   g.fillStyle = '#46302d';
   g.beginPath();
-  g.moveTo(X(options.x - 0.05), Y(0.008));
-  g.quadraticCurveTo(X(options.x - 0.012), Y(0.02), X(options.x - 0.009), Y(0.09));
-  g.lineTo(X(options.x + 0.011), Y(0.09));
-  g.quadraticCurveTo(X(options.x + 0.014), Y(0.02), X(options.x + 0.055), Y(0.008));
+  // The trunk leans, so its roots meet it where it stands at that height.
+  const half = options.tall * 0.0146;
+  const up = options.x - Math.sin(options.lean) * 0.1;
+  g.moveTo(X(options.x - 0.062), Y(0.006));
+  g.quadraticCurveTo(X(options.x - half - 0.004), Y(0.02), X(up - half * 0.4), Y(0.115));
+  g.lineTo(X(up + half * 0.4), Y(0.115));
+  g.quadraticCurveTo(X(options.x + half + 0.004), Y(0.02), X(options.x + 0.066), Y(0.006));
+  g.quadraticCurveTo(X(options.x + 0.03), Y(0.012), X(options.x + 0.014), Y(0.004));
+  g.quadraticCurveTo(X(options.x), Y(0.013), X(options.x - 0.022), Y(0.004));
+  g.quadraticCurveTo(X(options.x - 0.034), Y(0.012), X(options.x - 0.062), Y(0.006));
   g.fill();
+  g.save();
+  g.beginPath();
+  g.rect(0, 0, board.canvas.width, Y(0.03));
+  g.clip();
   growTree(board, { ...options, y: 0.012, color: '#46302d', levels: 7 });
+  g.restore();
   tips.filter((p, i) => i % 13 === 4 && inside(p)).forEach(([x, y]) => clump(board, random, x, y, 0.045, colors, 0.0085, 0.42));
 
   // Perches with some space between them
   const perches = [];
   tips.forEach((p) => {
-    if (p[1] > 0.3 && p[1] < NEAR.height - 0.08 && perches.every((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) > 0.05)) perches.push(p);
+    if (p[1] > 0.3 && p[1] < NEAR.height - 0.08 && perches.every((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) > 0.078)) perches.push(p);
   });
+  twigs(board, perches, 0.03, '#46302d');
   return { canvas: board.canvas, perches };
 }
 

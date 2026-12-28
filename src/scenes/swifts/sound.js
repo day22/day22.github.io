@@ -88,7 +88,7 @@ export const createSound = () =>
     return ({ time, mood }) => {
       const now = ctx.currentTime;
       const flow = Math.min(1, mood.pouring * 5);
-      ease(crowdGain.gain, 0.09 + flow * 0.16, 1.6);
+      ease(crowdGain.gain, 0.09 + flow * 0.16 + mood.cheer * 0.4, mood.cheer > 0.5 ? 0.15 : 1.2);
       ease(breeze.gain, 0.055 + 0.03 * Math.sin(time * 0.2), 0.6);
       ease(rushGain.gain, 0.004 + flow * 0.03, 0.8);
       ease(pad.tone.frequency, 380 + flow * 900, 1);

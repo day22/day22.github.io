@@ -53,8 +53,10 @@ const compile = (gl, vertex, fragment) => {
 //   fragment   the backdrop shader
 //   layers     painted canvases: { name, canvas, box(view) }, where the box is
 //              [left, bottom, width, height] in scene units. The shaders read
-//              them as u<name>Map and u<name>Box. A layer with repaint(flock)
-//              is drawn afresh whenever the flock moves.
+//              them as u<name>Map and u<name>Box. A layer with
+//              repaint(flock, time) is drawn afresh whenever the flock moves,
+//              unless it returns false. For small changes to a big layer,
+//              patch(time) returns { x, y, canvas } to paste in, or null.
 //   flock      (count, room) => the birds
 //   birds      { count, vertex, corners, size, mirrored }
 //   warmUp     seconds to fly before the first frame
@@ -158,8 +160,14 @@ export function createStage(canvas, { onLost }, def) {
 
   const repaint = () => {
     def.layers.forEach((layer, i) => {
-      if (!layer.repaint) return;
-      layer.repaint(flock);
+      const patch = layer.patch && layer.patch(time);
+      if (patch) {
+        gl.activeTexture(gl.TEXTURE0 + i);
+        gl.bindTexture(gl.TEXTURE_2D, textures[i]);
+        const up = layer.canvas.height - patch.y - patch.canvas.height;
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, patch.x, up, gl.RGBA, gl.UNSIGNED_BYTE, patch.canvas);
+      }
+      if (!layer.repaint || layer.repaint(flock, time) === false) return;
       gl.activeTexture(gl.TEXTURE0 + i);
       gl.bindTexture(gl.TEXTURE_2D, textures[i]);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, layer.canvas);

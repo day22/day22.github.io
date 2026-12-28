@@ -13,6 +13,8 @@ uniform float uSwash;   // 0 to 1, how far the last wave has run up the sand
 uniform vec2 uPan;
 uniform vec4 uRockBox;    // left, bottom, 1/width, 1/height
 uniform sampler2D uRockMap;
+uniform vec4 uWalkBox;
+uniform sampler2D uWalkMap;
 out vec4 outColor;
 
 const float HORIZON = ${HORIZON};
@@ -50,7 +52,11 @@ vec3 sky(vec2 q, bool detail) {
       c = mix(c, cool, body * (0.52 - k * 0.14));
       c += vec3(1.0, 0.55, 0.35) * edge * exp(-d * 2.6) * 0.35;
     }
-    c = mix(c, vec3(1.0, 0.94, 0.80), smoothstep(0.0535, 0.0515, length(toSun)));
+    // The sun: warmer toward its foot, with thin bars of cloud across it.
+    float bar = noise(vec2(q.x * 7.0 + uTime * 0.02, q.y * 120.0));
+    float veil = smoothstep(0.52, 0.72, bar) * smoothstep(0.035, -0.04, toSun.y);
+    vec3 disc = mix(vec3(1.0, 0.76, 0.48), vec3(1.0, 0.96, 0.84), smoothstep(-0.05, 0.03, toSun.y));
+    c = mix(c, disc, smoothstep(0.0545, 0.0505, length(toSun)) * (1.0 - veil * 0.6));
     vec2 cell = floor(q * 95.0);
     float star = step(0.9965, hash(cell));
     float shape = smoothstep(0.35, 0.05, length(fract(q * 95.0) - 0.5));
@@ -128,7 +134,7 @@ void main() {
     float down = clamp((shore - q.y) / (bottom + shore), 0.0, 1.0);
     vec3 mirror = sky(vec2(q.x + ripple * 0.5, d * 1.35 + ripple), false);
     vec3 dry = mix(vec3(0.42, 0.29, 0.40), vec3(0.17, 0.14, 0.28), smoothstep(0.0, 1.0, down));
-    float patches = smoothstep(0.35, 0.62, fbm(vec2(q.x * 2.4 + 5.0, q.y * 13.0)));
+    float patches = smoothstep(0.35, 0.62, fbm(vec2(q.x * 2.4 + 5.0137, q.y * 13.0)));
     float wet = clamp(mix(0.74, 0.12, smoothstep(0.0, 0.95, down)) + patches * 0.17, 0.0, 0.8);
     vec3 sand = mix(dry, mirror * vec3(0.84, 0.76, 0.86), wet);
     sand -= (grain - 0.5) * 0.028;
@@ -153,7 +159,7 @@ void main() {
     c = mix(c, FOAM, (rim * 0.85 + sheet * 0.34) * (1.0 - curve * 0.8));
     // Damp line the wave has just left.
     float left2 = shoreRest + (ragged - 0.056) * (1.0 - curve);
-    c *= 1.0 - 0.10 * smoothstep(0.004, 0.0, abs(q.y - left2)) * onSand;
+    c *= 1.0 - 0.07 * smoothstep(0.0, 0.016, left2 - q.y + 0.016) * smoothstep(-0.002, 0.004, q.y - left2) * onSand;
   }
 
   // Headlands stepping back down the coast.
@@ -178,8 +184,22 @@ void main() {
   float around = rocks(vec2(q.x, uRockBox.y + 0.004)).a;
   float beat = 0.5 + 0.5 * sin(uTime * 0.6 + q.x * 6.0);
   float splash = noise(vec2(q.x * 42.0, q.y * 90.0 - uTime * 0.5));
-  float surf = smoothstep(0.007 + 0.008 * beat, 0.0, abs(q.y - uRockBox.y - 0.001) + splash * 0.008);
+  float heave = (noise(vec2(q.x * 8.0, uTime * 0.3)) - 0.5) * 0.013 + (noise(vec2(q.x * 31.0, uTime * 0.5)) - 0.5) * 0.005;
+  float rise = q.y - uRockBox.y - 0.001 - heave;
+  float surf = smoothstep(0.006 + 0.007 * beat, 0.0, abs(rise) + splash * 0.008);
+  // Now and then a wave breaks against the rock and throws up spray.
+  float hit = pow(0.5 + 0.5 * sin(uTime * 0.55 + noise(vec2(q.x * 5.0, 7.0)) * 9.0), 9.0);
+  float plume = hit * (0.012 + 0.05 * noise(vec2(q.x * 38.0, floor(uTime * 0.0875) + 3.0)));
+  float mistiness = fbm(vec2(q.x * 60.0, q.y * 48.0 - uTime * 1.1));
+  float spray = smoothstep(plume, 0.0, rise + (0.5 - mistiness) * plume) * step(0.0, rise) * smoothstep(0.25, 0.75, mistiness);
+  surf = max(surf, spray * 0.8);
   c = mix(c, FOAM, surf * around * 0.8);
+
+  vec2 uv = (q - vec2(uPan.x * 0.02, 0.0) - uWalkBox.xy) * uWalkBox.zw;
+  if (uv.x > 0.0 && uv.x < 1.0 && uv.y > 0.0 && uv.y < 1.0) {
+    vec4 walk = textureLod(uWalkMap, uv, 0.0);
+    c = c * (1.0 - walk.a) + walk.rgb;
+  }
 
   vec2 centre = frag - vec2(0.5, 0.46);
   c *= 1.0 - dot(centre, centre) * 0.42;

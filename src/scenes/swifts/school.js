@@ -160,6 +160,9 @@ export function paintSchool(width) {
   // In front: the big fir on the right and shrubs along the wall.
   conifer(0.86, 0.5, 0.27, '#1c3247', '#2a4860');
   conifer(1.06, 0.4, 0.22, '#1f374d', '#2d4c64');
+  // A hedge closes the gap beside the low wing.
+  for (let x = -1.31; x < -0.62; x += 0.03) leafy(x, 0.006, 0.03 + random() * 0.012, '#26425a', '#2f5063');
+  leafy(-0.645, 0.022, 0.045, '#243f50', '#315366');
   leafy(-0.76, 0.115, 0.1, '#223c50', '#305064');
   leafy(-0.94, 0.1, 0.085, '#1f384c', '#2c4a5e');
   for (let i = 0; i < 24; i += 1) {
@@ -169,10 +172,11 @@ export function paintSchool(width) {
   return canvas;
 }
 
+export const crest = (x) => -0.072 + 0.034 * Math.cos(x * 1.9 + 0.5) + 0.006 * Math.sin(x * 7);
+
 export function paintHill(width) {
   const { canvas, g, scale, X, Y } = canvasFor(HILL, width);
   const random = seeded(8);
-  const crest = (x) => -0.072 + 0.034 * Math.cos(x * 1.9 + 0.5) + 0.006 * Math.sin(x * 7);
 
   const lawn = (drop, colors) => {
     const shade = g.createLinearGradient(0, Y(0), 0, Y(HILL.bottom));

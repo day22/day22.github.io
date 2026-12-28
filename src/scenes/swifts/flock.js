@@ -1,4 +1,5 @@
 import { createCrowd, sin } from '../shared/crowd';
+import { createHawk } from './hawk';
 import { MOUTH } from './school';
 
 // Swifts at dusk. They drift in from all sides, join a great wheel above the
@@ -70,14 +71,17 @@ export function createFlock(count, room, random = Math.random) {
     }
   }
 
-  const mood = { x: 0, spread: 0, stir: 0, pouring: 0 };
-  const falcon = { x: 0, y: 0, force: 0 };
+  const mood = { x: 0, spread: 0, stir: 0, pouring: 0, cheer: 0 };
+  const falcon = { x: 0, y: 0, force: 0 }; // the cursor
+  const hawk = createHawk(random);
 
   const step = (elapsed) => {
     const dt = Math.min(elapsed, MAX_STEP);
     if (!(dt > 0)) return;
     time += dt;
     moveWheel();
+    hawk.step(time, dt, bounds, MOUTH);
+    const threats = [falcon, hawk].filter(({ force }) => force > 0.01);
     crowd.gather(pos, vel, active);
     const { near } = crowd;
     const t = time;
@@ -168,12 +172,13 @@ export function createFlock(count, room, random = Math.random) {
         if (y > bounds.top * 0.9) vy -= (y - bounds.top * 0.9) * 14 * dt;
       }
 
-      if (falcon.force > 0.01) {
-        const qx = x - falcon.x;
-        const qy = y - falcon.y;
+      for (let k = 0; k < threats.length; k += 1) {
+        const threat = threats[k];
+        const qx = x - threat.x;
+        const qy = y - threat.y;
         const d = Math.sqrt(qx * qx + qy * qy) + 1e-4;
         if (d < 0.22) {
-          const scare = (1 - d / 0.22) ** 2 * 10 * falcon.force * dt;
+          const scare = (1 - d / 0.22) ** 2 * 10 * threat.force * dt;
           vx += (qx / d) * scare;
           vy += (qy / d) * scare;
           vz += (z >= 0 ? 1 : -1) * scare * 0.4;
@@ -198,6 +203,7 @@ export function createFlock(count, room, random = Math.random) {
     mood.spread = wheel.reach;
     mood.stir = stir / active / CRUISE - 1;
     mood.pouring = pouring / active;
+    mood.cheer = hawk.cheer;
   };
 
   return {
@@ -207,6 +213,7 @@ export function createFlock(count, room, random = Math.random) {
     role,
     mood,
     falcon,
+    hawk,
     step,
     get active() {
       return active;

@@ -18,7 +18,7 @@ const SIT = 3;
 const BURST = 4;
 const LEAVE = 5;
 
-// perchesFor(halfWidth) lists every perch as { x, y, tree, close }, in picture
+// perchesFor(halfWidth, top) lists every perch as { x, y, tree, close }, in picture
 // positions.
 export function createFlock(count, room, perchesFor, random = Math.random) {
   const pos = new Float32Array(count * 3);
@@ -40,7 +40,7 @@ export function createFlock(count, room, perchesFor, random = Math.random) {
 
   // Perches are picked on the picture, so undo the perspective to fly to them.
   const place = () => {
-    perches = perchesFor(bounds.halfWidth).map(({ x, y, tree, close }) => {
+    perches = perchesFor(bounds.halfWidth, bounds.top).map(({ x, y, tree, close }) => {
       const z = close ? NEAR_Z : FAR_Z;
       const grow = (EYE + z) / EYE;
       return { x: x * grow, y: y * grow, z, tree };

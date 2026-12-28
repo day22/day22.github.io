@@ -43,6 +43,9 @@ export function paintCity(width) {
   const WARM = ['#ffd58c', '#ffc56e', '#ffe2ac', '#f8b566'];
   const COOL = ['#cfe2ff', '#e6efff'];
 
+  // Windows left in plain view, for the lights that change as you watch.
+  let windows = [];
+
   // A tower: a face shaded top to bottom, a darker side, and a window grid.
   const tower = ({ x, w, h, top, foot, side = 0.16, glow = 0.42, cell = [0.0068, 0.0094], ribs, bands, cool = 0.12 }) => {
     const face = g.createLinearGradient(0, Y(h), 0, Y(0));
@@ -50,6 +53,7 @@ export function paintCity(width) {
     face.addColorStop(1, foot);
     g.fillStyle = face;
     g.fillRect(X(x), Y(h), w * scale, h * scale);
+    windows = windows.filter((n) => n.x + n.w < x || n.x > x + w || n.y > h);
     const [cw, ch] = cell;
     const cols = Math.floor((w - 0.004) / cw);
     const rows = Math.floor((h - 0.02) / ch);
@@ -63,7 +67,9 @@ export function paintCity(width) {
         const on = random() < chance;
         const colors = random() < cool ? COOL : WARM;
         g.globalAlpha = on ? 0.5 + random() * 0.5 : 0.5;
-        rect(x0 + c * cw + cw * 0.17, y + ch * 0.24, cw * 0.66, ch * 0.5, on ? colors[Math.floor(random() * colors.length)] : '#1d2550');
+        const pane = { x: x0 + c * cw + cw * 0.17, y: y + ch * 0.24, w: cw * 0.66, h: ch * 0.5, on };
+        if (pane.y > 0.165 && pane.x + pane.w < x + w * (1 - side)) windows.push(pane);
+        rect(pane.x, pane.y, pane.w, pane.h, on ? colors[Math.floor(random() * colors.length)] : '#1d2550');
       }
       g.globalAlpha = 1;
       if (bands) rect(x, y - ch * 0.04, w, ch * 0.2, bands);
@@ -191,8 +197,38 @@ export function paintCity(width) {
   [-1.055, -0.815, -0.635, -0.46].forEach((x) => rect(x - 0.016, 0, 0.032, deck - 0.004, '#262a52'));
   for (let x = -1.28; x < -0.46; x += 0.038) rect(x, deck + 0.004, 0.0024, 0.0024, '#ffd9a0');
 
-  return { canvas, perches };
+  // Every so often someone turns a light on, or goes home. Returns the changed
+  // bit of the picture, to paste over the old one.
+  const bit = document.createElement('canvas');
+  let next = 0;
+  const patch = (time) => {
+    if (time < next) return null;
+    next = time + 0.15 + Math.random() * 0.5;
+    const pane = windows[Math.floor(Math.random() * windows.length)];
+    if (!pane) return null;
+    pane.on = !pane.on;
+    g.globalAlpha = 0.86;
+    rect(pane.x, pane.y, pane.w, pane.h, pane.on ? WARM[Math.floor(Math.random() * WARM.length)] : '#2a2f5e');
+    g.globalAlpha = 1;
+    const x = Math.floor(X(pane.x)) - 1;
+    const y = Math.floor(Y(pane.y + pane.h)) - 1;
+    bit.width = Math.ceil(pane.w * scale) + 3;
+    bit.height = Math.ceil(pane.h * scale) + 3;
+    bit.getContext('2d').drawImage(canvas, -x, -y);
+    return { x, y, canvas: bit };
+  };
+
+  return { canvas, perches, patch };
 }
+
+// Spots along the railing where a few crows like to sit.
+export const RAIL_Y = -0.199;
+export const railSpots = () => {
+  const random = seeded(314);
+  const spots = [];
+  for (let x = -1.2; x < 1.2; x += 0.02 + random() ** 3 * 0.26) spots.push(x);
+  return spots;
+};
 
 // The near bank: a railing and a strip of path at our feet.
 export const BANK = { left: -1.3, bottom: -0.3, width: 2.6, height: 0.16 };

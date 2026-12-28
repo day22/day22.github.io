@@ -37,6 +37,7 @@ export function createWalker(random = Math.random) {
     fall: 0,
     shock: 0,
     pant: 0,
+    impact: 0, // 1 at the moment a crow connects, then fading
     mask: 0, // how far the mask is twisted
     twist: 0,
   };
@@ -64,6 +65,7 @@ export function createWalker(random = Math.random) {
   // It got there.
   w.bonk = (vx) => {
     w.bonks += 1;
+    w.impact = 1;
     w.twist += Math.sign(vx) * w.dir * (6 + random() * 5);
     if (w.mode === FALL) return;
     if (w.mode === RUN && random() < 0.4) go(FALL, 1.7);
@@ -75,6 +77,7 @@ export function createWalker(random = Math.random) {
 
   w.step = (dt, edge) => {
     w.time += dt;
+    w.impact = Math.max(0, w.impact - dt * 0.75);
     if (w.time > w.until) {
       if (w.mode === SHOCK) {
         w.dir = w.away;
@@ -317,6 +320,34 @@ export function paintWalker(g, w) {
       const k = (t * 2.3 + i / 4) % 1;
       g.globalAlpha = (1 - k) * 0.5 * run;
       oval(-0.18 - k * 0.3, 0.015 + k * 0.05 + (i % 2) * 0.02, 0.025 + k * 0.04, 0.018 + k * 0.028, '#ead2a6');
+    }
+    g.globalAlpha = 1;
+  }
+  if (w.impact > 0) {
+    // A cartoon burst, then feathers rocking down.
+    const age = 1 - w.impact;
+    const hx = headX;
+    const hy = headY + 0.13;
+    if (age < 0.2) {
+      const k = age / 0.2;
+      g.globalAlpha = 1 - k * k;
+      for (let i = 0; i < 9; i += 1) {
+        const a = (i / 9) * Math.PI * 2 + w.bonks;
+        const near = 0.17 + k * 0.1;
+        const far = near + (i % 2 ? 0.07 : 0.12) * (1 - k * 0.4);
+        line([[hx + Math.cos(a) * near, hy + Math.sin(a) * near], [hx + Math.cos(a) * far, hy + Math.sin(a) * far]], 0.024, i % 2 ? '#fff6d8' : '#f7c948');
+      }
+    }
+    g.globalAlpha = Math.min(1, w.impact * 3);
+    for (let i = 0; i < 6; i += 1) {
+      const own = Math.sin((i + 1) * 12.9 + w.bonks * 4.1);
+      const out = 1 - Math.exp(-age * 7);
+      const rock = Math.sin(age * 13 + i * 2);
+      const fx = hx + own * 0.42 * out + rock * 0.05 * age;
+      const fy = hy + (0.1 + (i % 3) * 0.07) * out - age * age * 0.75;
+      if (fy > 0) {
+        oval(fx, fy, 0.042, 0.013, '#1b1b27', rock * 0.8 + own);
+      }
     }
     g.globalAlpha = 1;
   }

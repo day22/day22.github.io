@@ -2,12 +2,14 @@ import { createStage, isSmall } from '../shared/stage';
 import { createFlock } from './flock';
 import { paintRocks, ROCKS } from './rocks';
 import { birdVertex, HORIZON, sceneFragment } from './shaders';
+import { createStrollers } from './strollers';
 import { swashAt } from './swash';
 
 const WIDTH = ROCKS.right - ROCKS.left;
 
-export const createScene = (canvas, options = {}) =>
-  createStage(canvas, options, {
+export const createScene = (canvas, options = {}) => {
+  const strollers = createStrollers(isSmall() ? 640 : 1000);
+  return createStage(canvas, options, {
     horizon: HORIZON,
     fit: 1.56,
     fragment: sceneFragment,
@@ -17,6 +19,7 @@ export const createScene = (canvas, options = {}) =>
         canvas: paintRocks(isSmall() ? 1024 : 2400),
         box: () => [ROCKS.left, ROCKS.bottom, WIDTH, ROCKS.height],
       },
+      { name: 'Walk', ...strollers },
     ],
     flock: createFlock,
     warmUp: 5, // start mid-flight, not as three round blobs
@@ -29,3 +32,4 @@ export const createScene = (canvas, options = {}) =>
     },
     uniforms: (time) => ({ uSwash: swashAt(time) }),
   });
+};

@@ -52,6 +52,35 @@ vec3 sky(vec2 q) {
   return c;
 }
 
+// Headlights and tail lights: over the bridge, and along the waterfront.
+vec3 traffic(vec2 p) {
+  vec3 light = vec3(0.0);
+  if (p.y > 0.09 || p.y < 0.0) return light;
+  for (int i = 0; i < 4; i++) {
+    float lane = float(i);
+    bool bridge = i < 2;
+    if (bridge == (p.x > -0.47)) continue;
+    float way = mod(lane, 2.0) * 2.0 - 1.0;
+    float gap = bridge ? 0.085 : 0.12;
+    float along = p.x / gap - way * uTime * (bridge ? 0.30 : 0.36) + lane * 3.7;
+    float id = floor(along);
+    if (hash(vec2(id, lane + 2.0)) < 0.42) continue;
+    vec2 d = vec2((fract(along) - 0.5) * gap, p.y - (bridge ? 0.0605 : 0.0285) - way * 0.0012);
+    float r = dot(d, d);
+    vec3 tint = way > 0.0 ? vec3(1.0, 0.88, 0.66) : vec3(1.0, 0.24, 0.16);
+    light += tint * (exp(-r * 260000.0) + exp(-r * 14000.0) * 0.28);
+  }
+  return light;
+}
+
+// Red lamps on the tallest roofs, blinking out of step.
+vec3 beacons(vec2 p) {
+  float a = exp(-dot(p - vec2(-0.353, 0.469), p - vec2(-0.353, 0.469)) * 26000.0) * smoothstep(0.1, 0.8, sin(uTime * 1.9));
+  float b = exp(-dot(p - vec2(-0.1935, 0.458), p - vec2(-0.1935, 0.458)) * 26000.0) * smoothstep(0.1, 0.8, sin(uTime * 1.6 + 2.0));
+  float e = exp(-dot(p - vec2(0.399, 0.433), p - vec2(0.399, 0.433)) * 26000.0) * smoothstep(0.1, 0.8, sin(uTime * 1.7 + 4.0));
+  return vec3(1.0, 0.22, 0.18) * (a + b + e);
+}
+
 void main() {
   vec2 frag = gl_FragCoord.xy / uRes;
   vec2 q = vec2((frag.x - 0.5) * 2.0 * uHalf, (frag.y - HORIZON) / uScale);
@@ -62,6 +91,7 @@ void main() {
     c = sky(q);
     vec4 city = layer(uCityMap, uCityBox, back);
     c = c * (1.0 - city.a) + city.rgb;
+    c += traffic(back) + beacons(back);
     // City glow on the damp air.
     c += vec3(0.60, 0.33, 0.22) * exp(-q.y * 9.0) * 0.10;
   } else {
@@ -74,14 +104,18 @@ void main() {
     c = sky(vec2(q.x, d * 1.5 + rip * 0.12)) * vec3(0.62, 0.62, 0.76);
     // Lights smear into long streaks: average a few heights of the city.
     vec4 smear = vec4(0.0);
+    vec3 cars = vec3(0.0);
     for (int i = 0; i < 6; i++) {
       float k = (float(i) + 0.5) / 6.0;
       float y = d * (0.55 + k * 1.3) + rip * 0.05;
-      smear += layer(uCityMap, uCityBox, vec2(back.x + jitter, max(y, 0.001)));
+      vec2 seen = vec2(back.x + jitter * (0.45 + k * 0.9), max(y, 0.001));
+      smear += layer(uCityMap, uCityBox, seen);
+      cars += traffic(seen);
     }
     smear /= 6.0;
     float light = smoothstep(0.35, 0.9, max(smear.r, max(smear.g, smear.b)));
     c = c * (1.0 - smear.a * 0.86) + smear.rgb * (0.80 + light * 0.9);
+    c += cars * 0.4;
     c = mix(c, vec3(0.10, 0.11, 0.27), smoothstep(0.03, 0.10, -rip) * 0.5);
     c += vec3(0.34, 0.24, 0.32) * smoothstep(0.16, 0.24, rip) * 0.3;
     c = mix(c, vec3(0.05, 0.06, 0.15), smoothstep(0.02, 0.32, d) * 0.45);

@@ -13,6 +13,10 @@ uniform vec4 uSchoolBox;
 uniform vec4 uHillBox;
 uniform sampler2D uSchoolMap;
 uniform sampler2D uHillMap;
+uniform vec4 uFansBox;
+uniform vec4 uHawkBox;
+uniform sampler2D uFansMap;
+uniform sampler2D uHawkMap;
 out vec4 outColor;
 ${NOISE}
 const float HORIZON = ${HORIZON};
@@ -66,10 +70,15 @@ void main() {
   c = c * (1.0 - school.a) + school.rgb;
   c += vec3(0.65, 0.32, 0.16) * exp(-abs(q.y - 0.02) * 16.0) * 0.12;
 
+  vec4 hawk = layer(uHawkMap, uHawkBox, q - vec2(uPan.x * 0.008, 0.0));
+  c = c * (1.0 - hawk.a) + hawk.rgb;
+
   vec2 near = q - vec2(uPan.x * 0.018, uPan.y * 0.004);
   vec4 hill = layer(uHillMap, uHillBox, near);
   if (near.y < uHillBox.y + 0.001) hill = vec4(vec3(0.063, 0.125, 0.184) * mix(1.0, 0.72, smoothstep(0.0, 0.4, uHillBox.y - near.y)), 1.0);
   c = c * (1.0 - hill.a) + hill.rgb;
+  vec4 fans = layer(uFansMap, uFansBox, near);
+  c = c * (1.0 - fans.a) + fans.rgb;
   // Grass, just enough to feel it.
   if (near.y < -0.09) c += (noise(vec2(near.x * 260.0, near.y * 90.0)) - 0.5) * 0.022;
 
@@ -117,6 +126,8 @@ void main() {
   float high = smoothstep(0.3, 0.9, at.y * uScale / (1.0 - HORIZON));
   vec3 ink = mix(vec3(0.07, 0.08, 0.15), mix(vec3(0.27, 0.22, 0.29), vec3(0.09, 0.17, 0.26), high), far);
   float alpha = 0.9;
+  // Once inside, birds are behind the chimney's front wall.
+  if (abs(at.x - pivot.x) < 0.045 && at.y < pivot.y + 0.0015 && at.y > 0.2) alpha = 0.0;
   vColor = vec4(ink * alpha, alpha);
   gl_Position = vec4(q.x / uHalf, (q.y * uScale + HORIZON) * 2.0 - 1.0, 0.0, 1.0);
 }`;

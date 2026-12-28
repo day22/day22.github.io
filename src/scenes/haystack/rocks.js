@@ -118,12 +118,20 @@ export function paintRocks(width) {
 
     // Grass on the shoulders.
     if (h > 0.3) {
-      points.slice(12, 27).forEach(([x, y]) => {
-        g.fillStyle = 'rgba(92, 92, 92, 0.2)';
+      const grass = (deep, color) => {
+        const top = points.slice(12, 26);
+        g.fillStyle = color;
         g.beginPath();
-        g.ellipse(X(x), Y(y - 0.006), 0.034 * scale, 0.019 * scale, 0.35, 0, Math.PI * 2);
+        top.forEach(([x, y], i) => (i ? g.lineTo(X(x), Y(y + 0.01)) : g.moveTo(X(x), Y(y + 0.01))));
+        [...top].reverse().forEach(([x, y], i) => {
+          const ends = Math.sin(((i + 0.4) / top.length) * Math.PI);
+          g.lineTo(X(x + 0.008), Y(y - deep * ends * (0.7 + random() * 0.6)));
+          g.lineTo(X(x - 0.008), Y(y - deep * ends * (0.2 + random() * 0.5)));
+        });
         g.fill();
-      });
+      };
+      grass(0.034, 'rgba(84, 92, 84, 0.3)');
+      grass(0.017, 'rgba(122, 122, 92, 0.32)');
     }
 
     // Sunlight catching the edge that faces the sun, fading over the top.
