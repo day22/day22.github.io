@@ -18,6 +18,38 @@ const SIT = 3;
 const BURST = 4;
 const LEAVE = 5;
 
+// A smooth curve through points, walked at an even pace from 0 to 1.
+function createLane(points) {
+  const last = points.length - 1;
+  const steps = [];
+  const long = [0];
+  for (let n = 0; n <= last * 12; n += 1) {
+    const i = Math.min(last - 1, Math.floor(n / 12));
+    const t = n / 12 - i;
+    const [a, b, c, d] = [-1, 0, 1, 2].map((k) => points[Math.min(last, Math.max(0, i + k))]);
+    steps.push([0, 1, 2].map((k) =>
+      b[k] + 0.5 * t * (c[k] - a[k] + t * (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k] + t * (3 * (b[k] - c[k]) + d[k] - a[k])))));
+    if (n) long.push(long[n - 1] + Math.hypot(...[0, 1, 2].map((k) => steps[n][k] - steps[n - 1][k])));
+  }
+  const all = long[long.length - 1];
+  // Even steps, so finding a spot is one lookup.
+  const even = [];
+  for (let n = 0, k = 0; n <= 200; n += 1) {
+    const goal = (all * n) / 200;
+    while (k < long.length - 2 && long[k + 1] < goal) k += 1;
+    const t = (goal - long[k]) / (long[k + 1] - long[k] || 1);
+    even.push(steps[k].map((v, axis) => v + (steps[k + 1][axis] - v) * t));
+  }
+  return {
+    long: all,
+    at(s, out) {
+      const g = Math.min(199.999, Math.max(0, s * 200));
+      const k = Math.floor(g);
+      for (let axis = 0; axis < 3; axis += 1) out[axis] = even[k][axis] + (even[k + 1][axis] - even[k][axis]) * (g - k);
+    },
+  };
+}
+
 // perchesFor(halfWidth, top) lists every perch as { x, y, tree, close }, in picture
 // positions.
 export function createFlock(count, room, perchesFor, random = Math.random) {
@@ -31,7 +63,9 @@ export function createFlock(count, room, perchesFor, random = Math.random) {
   const perchOf = new Int32Array(count).fill(-1);
 
   let bounds = room;
-  let crowd = createCrowd({ ...room, depth: DEPTH });
+  // Birds on a lane can be far beyond the crowd's reach, and fly by themselves.
+  const open = Boolean(room.rivers && room.rivers.some((r) => r.path));
+  let crowd = createCrowd({ ...room, depth: DEPTH, open });
   let active = count;
   let time = 0;
   let perches = [];
@@ -59,14 +93,29 @@ export function createFlock(count, room, perchesFor, random = Math.random) {
   // Three rivers of birds, each a bend from off screen to the city.
   // A room can bring its own, for crows on their way somewhere: they then all
   // cross to `room.roost`, circle there, and carry on past it when they leave.
+  // A river can be a lane instead: a `path` of points to keep closely to, with a
+  // roost of its own if it ends somewhere else. `share` is how many birds take it.
   const { roost } = room;
   const rivers = room.rivers || [
     { from: [1, 0.62, 0.75], bend: [0.3, 0.72, 0.4], to: [-0.2, 0.42, 0.25] },
     { from: [-1, 0.5, 0.5], bend: [-0.35, 0.78, 0.15], to: [0.25, 0.45, 0.35] },
     { from: [1, 0.34, 0.1], bend: [0.45, 0.4, 0.3], to: [0.05, 0.56, 0.1] },
   ];
+  const lanes = rivers.map((r) => r.path && createLane(r.path));
+  const homeOf = (i) => rivers[river[i]].roost || roost;
+  const pick = () => {
+    if (!rivers[0].share) return random() < 0.5 ? 0 : random() < 0.62 ? 1 : 2;
+    let left = random() * rivers.reduce((sum, r) => sum + r.share, 0);
+    const k = rivers.findIndex((r) => (left -= r.share) < 0);
+    return k < 0 ? 0 : k;
+  };
   const spot = [0, 0, 0];
-  const follow = (path, s) => {
+  const follow = (k, s) => {
+    const path = rivers[k];
+    if (lanes[k]) {
+      lanes[k].at(s, spot);
+      return;
+    }
     const reach = bounds.halfWidth + 0.42;
     const a = (1 - s) * (1 - s);
     const b = 2 * s * (1 - s);
@@ -81,14 +130,24 @@ export function createFlock(count, room, perchesFor, random = Math.random) {
   };
 
   const arrive = (i, s = 0) => {
-    river[i] = random() < 0.5 ? 0 : random() < 0.62 ? 1 : 2;
+    if (!open) river[i] = pick();
     along[i] = s;
     role[i] = RIVER;
-    follow(rivers[river[i]], s);
+    follow(river[i], s);
     const j = i * 3;
-    pos[j] = spot[0] + (random() - 0.5) * 0.2;
-    pos[j + 1] = spot[1] + (random() - 0.5) * 0.1;
-    pos[j + 2] = spot[2] + (random() - 0.5) * 0.2;
+    const loose = lanes[river[i]] ? 0.2 : 1;
+    pos[j] = spot[0] + (random() - 0.5) * 0.2 * loose;
+    pos[j + 1] = spot[1] + (random() - 0.5) * 0.1 * loose;
+    pos[j + 2] = spot[2] + (random() - 0.5) * 0.2 * loose;
+    if (lanes[river[i]]) {
+      const [x, y, z] = spot;
+      follow(river[i], s + 0.02);
+      const d = Math.hypot(spot[0] - x, spot[1] - y, spot[2] - z) || 1;
+      vel[j] = ((spot[0] - x) / d) * CRUISE;
+      vel[j + 1] = ((spot[1] - y) / d) * CRUISE;
+      vel[j + 2] = ((spot[2] - z) / d) * CRUISE;
+      return;
+    }
     vel[j] = -Math.sign(rivers[river[i]].from[0]) * CRUISE;
     vel[j + 1] = 0;
     vel[j + 2] = 0;
@@ -99,8 +158,17 @@ export function createFlock(count, room, perchesFor, random = Math.random) {
   };
   const claim = (i) => {
     if (!free.length) return false;
-    // Swap a random free perch to the end and take it.
-    const k = Math.floor(random() * free.length);
+    // Swap a random free perch to the end and take it. With more than one place
+    // to roost, look at a few and take the one closest to home.
+    let k = Math.floor(random() * free.length);
+    if (open) {
+      const home = homeOf(i);
+      const away = (n) => Math.hypot(perches[free[n]].x - home.x, perches[free[n]].z - home.z);
+      for (let tries = rivers[river[i]].roost ? 12 : 3; tries > 0; tries -= 1) {
+        const other = Math.floor(random() * free.length);
+        if (away(other) < away(k)) k = other;
+      }
+    }
     perchOf[i] = free[k];
     free[k] = free[free.length - 1];
     free.pop();
@@ -121,8 +189,9 @@ export function createFlock(count, room, perchesFor, random = Math.random) {
 
   for (let i = 0; i < count; i += 1) {
     trait[i] = random();
+    if (open) river[i] = pick(); // and it keeps to it
     const start = random();
-    if (start < 0.45 && claim(i)) sit(i);
+    if (start < (lanes[river[i]] ? 0.2 : 0.45) && claim(i)) sit(i);
     else if (start < 0.78) arrive(i, random());
     else {
       arrive(i, 0.98);
@@ -208,30 +277,38 @@ export function createFlock(count, room, perchesFor, random = Math.random) {
       let social = 0.9;
 
       if (role[i] === RIVER) {
-        along[i] += dt * 0.105 * (0.85 + own * 0.3);
-        follow(rivers[river[i]], Math.min(1.05, along[i] + 0.09));
-        const wide = 0.025 + 0.045 * sin(along[i] * 9 + river[i] * 2) ** 2;
+        const lane = lanes[river[i]];
+        along[i] += dt * (lane ? (CRUISE * 1.1) / lane.long : 0.105) * (0.85 + own * 0.3);
+        follow(river[i], Math.min(1.05, along[i] + (lane ? 0.12 / lane.long : 0.09)));
+        const wide = lane ? 0.022 : 0.025 + 0.045 * sin(along[i] * 9 + river[i] * 2) ** 2;
         const dx = spot[0] + sin(own * 700) * wide - x;
-        const dy = spot[1] + sin(own * 1900) * wide * 0.75 - y;
-        const dz = spot[2] + sin(own * 3100) * 0.1 - z;
+        const dy = spot[1] + sin(own * 1900) * wide * (lane ? 2.2 : 0.75) - y;
+        const dz = spot[2] + sin(own * 3100) * (lane ? 0.02 : 0.1) - z;
         const d = Math.sqrt(dx * dx + dy * dy + dz * dz) + 1e-4;
         const pace = Math.min(CRUISE * 1.5, CRUISE * 0.55 + d * 1.1);
         wx = (dx / d) * pace;
         wy = (dy / d) * pace;
         wz = (dz / d) * pace;
+        if (lane) {
+          // Quick on the turns, and no jostling into a wall.
+          grip = 4;
+          social = 0.25;
+        }
         if (along[i] >= 0.94) {
-          role[i] = MILL;
+          // Many of the low birds go straight on over the hill, so more keep coming.
+          role[i] = lane && !rivers[river[i]].roost && random() < 0.8 ? LEAVE : MILL;
           until[i] = time + 3 + random() * 9;
         }
       } else if (role[i] === MILL) {
-        const cx = x - midX;
-        const cz = z - midZ;
+        const apartHome = rivers[river[i]].roost;
+        const cx = x - (apartHome ? apartHome.x : midX);
+        const cz = z - (apartHome ? apartHome.z : midZ);
         const r = Math.sqrt(cx * cx + cz * cz) + 1e-4;
         const turn = own > 0.12 ? 1 : -1;
-        const inward = Math.max(-0.2, Math.min(0.2, (reach * (0.35 + own * 0.75) - r) * 0.8));
+        const inward = Math.max(-0.2, Math.min(0.2, ((apartHome ? apartHome.reach : reach) * (0.35 + own * 0.75) - r) * 0.8));
         wx = (-cz / r) * CRUISE * turn + (cx / r) * inward;
         wz = (cx / r) * CRUISE * turn * 0.8 + (cz / r) * inward;
-        const level = midY - z * 0.12 + 0.13 * sin(own * 21 + t * 0.4) + 0.05 * sin(x * 5 + t * 0.6);
+        const level = (apartHome ? apartHome.y - cz * 0.12 : midY - z * 0.12) + 0.13 * sin(own * 21 + t * 0.4) + 0.05 * sin(x * 5 + t * 0.6);
         wy = Math.max(-0.16, Math.min(0.16, (level - y) * 1.3));
         if (time > until[i]) {
           // No room left in the trees: try again later, or move on.
@@ -259,7 +336,7 @@ export function createFlock(count, room, perchesFor, random = Math.random) {
       } else if (role[i] === BURST) {
         wy = 0.13;
         wx = vx + sin(own * 900 + t) * 0.12;
-        wz = vz + (0.1 - z) * 0.3;
+        wz = vz + ((rivers[river[i]].roost ? homeOf(i).z : 0.1) - z) * 0.3;
         grip = 1.4;
         if (time > until[i]) {
           role[i] = random() < 0.55 ? LEAVE : MILL;
@@ -269,9 +346,10 @@ export function createFlock(count, room, perchesFor, random = Math.random) {
         // Leaving low over the river, off whichever side is closer.
         const way = roost || x + (own - 0.5) * 0.5 > 0 ? 1 : -1;
         wx = way * CRUISE * 1.25;
-        wy = ((roost ? roost.y + 0.1 : 0.3) + own * 0.3 - y) * 0.4 + sin(t * 0.8 + own * 5) * 0.03;
-        wz = (0.3 - z) * 0.2;
-        if (Math.abs(x) > bounds.halfWidth * 1.3 + 0.12) {
+        const apartHome = rivers[river[i]].roost;
+        wy = ((roost ? homeOf(i).y + 0.1 : 0.3) + own * 0.3 - y) * 0.4 + sin(t * 0.8 + own * 5) * 0.03;
+        wz = ((apartHome ? apartHome.z : 0.3) - z) * 0.2;
+        if (Math.abs(x) > bounds.halfWidth * 1.3 + 0.12 + (apartHome ? apartHome.x - roost.x : 0)) {
           arrive(i, 0);
           continue;
         }
@@ -283,8 +361,9 @@ export function createFlock(count, room, perchesFor, random = Math.random) {
       vz += (wz - vz) * chase;
 
       // Loose company: some matching, and room for their wings.
-      crowd.feel(x, y, z);
-      const m = near[0];
+      if (open && Math.abs(z) > DEPTH) social = 0;
+      if (social > 0) crowd.feel(x, y, z);
+      const m = social > 0 ? near[0] : 0;
       if (m > 1e-4 && social > 0) {
         const match = 1 - Math.exp(-0.7 * social * dt);
         vx += (near[1] / m - vx) * match;
@@ -343,7 +422,7 @@ export function createFlock(count, room, perchesFor, random = Math.random) {
     },
     resize(next) {
       bounds = next;
-      crowd = createCrowd({ ...next, depth: DEPTH });
+      crowd = createCrowd({ ...next, depth: DEPTH, open });
       place();
       // The near trees move with the edges, so their birds go too.
       for (let i = 0; i < active; i += 1) if (role[i] === SIT) sit(i);

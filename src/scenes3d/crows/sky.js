@@ -92,13 +92,23 @@ vec3 lamps(vec3 p, vec3 n) {
   return sum;
 }
 
-vec3 haze(vec3 c, vec3 p) {
+vec3 veil(vec3 c, vec3 p, float mist) {
   vec3 ray = p - cameraPosition;
   float far = length(ray);
   vec3 d = ray / far;
   far = max(far - uExtra, 0.0);
+  // Evening mist lying in the streets downtown, lit from below. It thickens
+  // with depth, so whatever flies between the buildings stands out against it.
+  float into = clamp((-1.0 - p.z) / max(cameraPosition.z - p.z, 0.01), 0.0, 1.0) * length(ray);
+  float low = exp(-max(p.y - 0.05, 0.0) * 4.2);
+  float town = smoothstep(0.34, 0.62, p.x - max(-p.z - 3.4, 0.0) * 0.2) * smoothstep(-6.5, -4.0, p.z);
+  float thick = (1.0 - exp(-into * 1.5 * low)) * town;
+  c = mix(c, vec3(0.50, 0.165, 0.145), thick * mist);
   return mix(c, air(normalize(vec3(d.x, 0.05, d.z))) * 0.55, 1.0 - exp(-pow(far * 0.115, 2.0)));
 }
+vec3 haze(vec3 c, vec3 p) { return veil(c, p, 0.82); }
+// The crows keep their edge in it.
+vec3 crowHaze(vec3 c, vec3 p) { return veil(c, p, 0.22); }
 `;
 
 export const MIST = `
@@ -131,6 +141,8 @@ void surface(int kind, vec3 p, inout vec3 n, inout vec3 c, inout vec3 glow, inou
     vec3 warm = mix(vec3(1.0, 0.50, 0.17), vec3(0.72, 0.80, 1.0), step(1.0 - own.y, hash(id + 5.0)));
     glow = warm * on * pane * (0.35 + 1.15 * hash(id + 9.0));
     c = mix(c, c * 0.22, pane);
+    // Street light climbs the walls downtown.
+    glow += vec3(1.0, 0.42, 0.15) * 0.085 * exp(-max(p.y - 0.03, 0.0) * 9.0) * smoothstep(0.3, 0.5, p.x) * smoothstep(-4.4, -3.0, p.z) * (1.0 - 0.6 * pane);
     gloss = pane * 0.5 * (1.0 - on);
   } else if (kind == GLASS) gloss = 0.6;
   else if (kind == GRASS) {

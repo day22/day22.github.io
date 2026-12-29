@@ -5,7 +5,8 @@ import { STARLING } from './wings';
 // flight. Positions come from the simulation; the shader adds the wingbeat, the
 // roll, and the light. Birds deep in the flock sit in the shade of the others.
 
-const MOVE = `
+// `swell` makes some birds bigger, as a number for a bird at `at`.
+const move = (swell) => `
 in vec3 position;
 in vec3 aPos;
 in vec3 aVel;
@@ -41,6 +42,7 @@ vec3 place(out vec3 centre) {
   float beat = sin(uTime * (uBeat.x + aTrait * uBeat.y) + aTrait * 80.0 - aWing * 0.6 * uPerch);
   float far = distance(centre, cameraPosition);
   float size = max(uSize, uPixel * far * 1.15) * (0.82 + aTrait * 0.36);
+  { vec3 at = centre; size *= mix(${swell}, 1.0, sit); }
   // Sitting birds tuck their wings along their sides.
   vec3 q = position;
   float tuck = sit * step(0.001, aWing);
@@ -53,7 +55,8 @@ vec3 place(out vec3 centre) {
 }
 `;
 
-export function createBirds({ flock, count, size, roll = 0.75, beat = [17, 9], perch = false, model = STARLING, color, glow, gloss = 0, shared, sky }) {
+export function createBirds({ flock, count, size, roll = 0.75, beat = [17, 9], perch = false, model = STARLING, color, glow, gloss = 0, swell = '1.0', air = 'haze', shared, sky }) {
+  const MOVE = move(swell);
   const geometry = new THREE.InstancedBufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(model.flatMap(({ at }) => at), 3));
   geometry.setAttribute('aOut', new THREE.Float32BufferAttribute(model.flatMap(({ out }) => out), 3));
@@ -93,7 +96,7 @@ export function createBirds({ flock, count, size, roll = 0.75, beat = [17, 9], p
         // Light through the feathers when the sun is behind them.
         c += SUNLIGHT * ${glow} * behind * open * aWing;
         c += (skyLight(reflect(view, lift)) * 0.5 + SUNLIGHT * open * pow(max(dot(reflect(view, lift), SUN), 0.0), 12.0) * 0.5) * ${gloss.toFixed(3)};
-        vColor = haze(c, p);
+        vColor = ${air}(c, p);
         gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
       }`,
     fragmentShader: `precision highp float;

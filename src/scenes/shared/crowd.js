@@ -29,7 +29,9 @@ export const apart = (threat, x, y, z, solid) => {
   return gap;
 };
 
-export function createCrowd({ halfWidth, top, depth }) {
+// With `open`, birds beyond the grid's depth are left out rather than counted
+// at its edge.
+export function createCrowd({ halfWidth, top, depth, open }) {
   const ox = halfWidth + MARGIN;
   const oz = depth + 0.2;
   const nx = Math.ceil((ox * 2) / CELL) + 2;
@@ -52,6 +54,7 @@ export function createCrowd({ halfWidth, top, depth }) {
     gather(pos, vel, count) {
       g.fill(0);
       for (let i = 0, j = 0; i < count; i += 1, j += 3) {
+        if (open && Math.abs(pos[j + 2]) > oz) continue;
         const gx = Math.min(maxX, Math.max(0, (pos[j] + ox) / CELL));
         const gy = Math.min(maxY, Math.max(0, (pos[j + 1] + BELOW) / CELL));
         const gz = Math.min(maxZ, Math.max(0, (pos[j + 2] + oz) / CELL));
