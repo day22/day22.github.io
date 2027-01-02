@@ -34,12 +34,17 @@ const PATH = 0.072; // ten feet or so
 const RIBBON = [[-0.5, 0.26], [-0.6, 0.12], [-0.8, -0.03], [-0.98, -0.07], [-1.15, -0.14], [-1.4, -0.24], [-1.66, -0.26]];
 
 // Is there anything here but grass?
+const bounded = (line, half, test) => {
+  const [xs, zs] = [0, 1].map((k) => line.map((p) => p[k]));
+  return { box: [Math.min(...xs) - half, Math.max(...xs) + half, Math.min(...zs) - half, Math.max(...zs) + half], test };
+};
+const strips = [...PATHS.map((line) => [PATH, line]), ...ROADS, [0.06, RIBBON]];
+const PAVEMENT = [
+  ...strips.map(([wide, line]) => bounded(line, wide / 2, (x, z, room) => gap(line, x, z) < wide / 2 + room)),
+  ...[...LOTS, ...BUILDINGS.map(([, , ring]) => ring)].map((ring) => bounded(ring, 0, (x, z) => inside(ring, x, z))),
+];
 export const isPaved = (x, z, room = 0) =>
-  PATHS.some((line) => gap(line, x, z) < PATH / 2 + room) ||
-  ROADS.some(([wide, line]) => gap(line, x, z) < wide / 2 + room) ||
-  gap(RIBBON, x, z) < 0.03 + room ||
-  LOTS.some((ring) => inside(ring, x, z)) ||
-  BUILDINGS.some(([, , ring]) => inside(ring, x, z));
+  PAVEMENT.some(({ box, test }) => x > box[0] - room && x < box[1] + room && z > box[2] - room && z < box[3] + room && test(x, z, room));
 
 // How high you have to be to clear the nearest roof, easing off around it
 export const roofs = (x, z) =>
