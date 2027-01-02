@@ -6,9 +6,22 @@ import { AXIS } from './sky';
 // green steel deck on trusses, and two Gothic towers carrying the cables.
 
 const [CONCRETE, STEEL, PAINT] = [1, 2, 6];
-export const PIERS = [2.35, 1.55, 0.75, -0.05, -0.85, -1.65];
-export const TOWERS = [-2.9, -6.5];
+export const PIERS = [3.95, 3.15, 2.35, 1.55, 0.75, -0.05, -0.85, -1.65];
+export const TOWERS = [-2.9, -8.5];
+const ANCHOR = -0.05;
 export const DECK = 0.95;
+export const ROAD = 0.0185; // the road surface, above DECK
+const NEAR = 4.6;
+const FAR = -11.4;
+const TOP = 2.9; // of the towers: 400 feet over the water, at 134 feet to a unit
+
+// The deck climbs toward the river, to let ships under the middle of the span.
+const lift = (z) => {
+  const t = Math.min(1, Math.max(0, (NEAR - z) / (NEAR + 5.7)));
+  const crest = Math.max(0, 1 - Math.abs(z + 5.7) / 2.8);
+  return 0.36 * t - 0.02 * crest * crest;
+};
+export const deckAt = (z) => DECK + lift(z);
 const SEAT = 0.8; // where the approach trusses rest on the piers
 const BESIDE = 0.15; // trusses, either side of the middle
 const CABLE = 0.205;
@@ -48,7 +61,25 @@ export function buildBridge(model, ground, small) {
       },
     });
 
+  // Everything is drawn level, then moved up with the deck. Piers stretch to meet it.
+  const withDeck = (v) => {
+    v.y += lift(v.z) * Math.min(1, Math.max(0, v.y / SEAT));
+  };
+  // Towers and cables also stretch above the deck, to their real height.
+  const raised = (y, z) => {
+    const deck = deckAt(z);
+    return y < DECK ? y + lift(z) * Math.max(0, y / DECK) : deck + ((y - DECK) * (TOP - deck)) / (1.87 - DECK);
+  };
+  const withTowers = (v) => {
+    v.y = raised(v.y, v.z);
+  };
+  // A long strip along the bridge, in pieces so it can follow the climb
+  const strip = (x, y, w, h, look) => {
+    for (let z = NEAR; z > FAR; z -= 0.4) model.box(x, y, z - 0.2, w, h, 0.401, look);
+  };
+
   // ---- Piers ----
+  model.bend = withDeck;
   PIERS.forEach((z) => {
     const foot = ground(AXIS, z) - 0.05;
     const shape = new THREE.Shape();
@@ -85,15 +116,21 @@ export function buildBridge(model, ground, small) {
   });
 
   // ---- Deck ----
-  const far = -9.4;
-  model.box(AXIS, DECK, (3.1 + far) / 2, 0.385, 0.016, 3.1 - far, { color: rgb('#5d6a64'), kind: STEEL });
+  const far = FAR;
+  strip(AXIS, DECK, 0.385, 0.016, { color: rgb('#5d6a64'), kind: STEEL });
+  strip(AXIS, DECK + 0.016, 0.3, 0.0025, { color: rgb('#3d4042') });
+  [-1, 1].forEach((k) => {
+    strip(AXIS + k * 0.171, DECK + 0.016, 0.042, 0.006, { color: rgb('#a9a89f') });
+    strip(AXIS + k * 0.0022, DECK + 0.0185, 0.0018, 0.0004, { color: rgb('#d9a92c') });
+    for (let z = NEAR - 0.1; z > FAR; z -= small ? 0.6 : 0.3) model.box(AXIS + k * 0.074, DECK + 0.0185, z, 0.0026, 0.0004, 0.075, { color: rgb('#dcdcd4') });
+  });
   [-1, 1].forEach((k) => {
     const x = AXIS + k * 0.196;
-    model.box(x, DECK - 0.012, (3.1 + far) / 2, 0.01, 0.036, 3.1 - far, steel);
-    model.box(x, DECK + 0.052, (3.1 + far) / 2, 0.006, 0.005, 3.1 - far, steel);
+    strip(x, DECK - 0.012, 0.01, 0.03, steel);
+    strip(x, DECK + 0.0405, 0.0045, 0.0035, steel);
     const step = small ? 0.05 : 0.026;
-    for (let z = 3; z > -5; z -= step) model.box(x, DECK + 0.02, z, 0.0026, 0.034, 0.0026, steel);
-    for (let z = 2.75; z > -7; z -= 0.4) {
+    for (let z = 4.5; z > -6; z -= step) model.box(x, DECK + 0.018, z, 0.0018, 0.024, 0.0018, steel);
+    for (let z = 4.35; z > -9; z -= 0.8) {
       // Lamp standards
       model.box(x, DECK + 0.016, z, 0.013, 0.05, 0.013, steel);
       model.tube([x, DECK + 0.06, z], [x, DECK + 0.158, z], 0.0036, 0.0022, { color: rgb('#24453a'), kind: STEEL }, 5);
@@ -127,12 +164,13 @@ export function buildBridge(model, ground, small) {
       model.tube([AXIS + BESIDE, foot + thick, a], [AXIS - BESIDE, foot + thick, b], thick * 0.75, thick * 0.75, steel, 4);
       model.tube([AXIS - BESIDE, foot + thick, a], [AXIS + BESIDE, foot + thick, a], thick * 0.8, thick * 0.8, steel, 4);
     }
-    for (let k = -2; k <= 2; k += 1) model.box(AXIS + k * 0.055, DECK - 0.012, (from + to) / 2, 0.008, 0.012, from - to, steel);
   };
-  truss(2.35, -1.65, SEAT + 0.008, DECK - 0.004, 0.1, 0.0042);
+  for (let k = -2; k <= 2; k += 1) strip(AXIS + k * 0.055, DECK - 0.012, 0.008, 0.012, steel);
+  truss(NEAR, -1.65, SEAT + 0.008, DECK - 0.004, 0.1, 0.0042);
   truss(-1.65, far, DECK - 0.066, DECK - 0.004, small ? 0.2 : 0.12, 0.003);
 
   // ---- Towers ----
+  model.bend = withTowers;
   TOWERS.forEach((z) => {
     const shape = new THREE.Shape();
     shape.moveTo(-0.275, -0.05);
@@ -168,6 +206,7 @@ export function buildBridge(model, ground, small) {
   });
 
   // ---- Cables ----
+  model.bend = null;
   const cable = { color: rgb('#9cc9bb'), kind: PAINT };
   const [near, away] = TOWERS;
   const sag = (z) => {
@@ -176,25 +215,22 @@ export function buildBridge(model, ground, small) {
       const t = (z - (near + away) / 2) / ((near - away) / 2);
       return 1.02 + 0.77 * t * t;
     }
-    // Down past the deck to a saddle, then straight to the ground
-    const saddle = -1.62;
-    if (z < saddle) {
-      const t = (z - near) / (saddle - near);
-      return 1.79 - 0.79 * t - 0.1 * Math.sin(t * Math.PI);
-    }
-    return 1.0 - ((z - saddle) / 0.62) * 0.95;
+    // Down past the deck to the top of a pier, which holds the end
+    const t = (z - near) / (ANCHOR - near);
+    const [high, low] = [raised(1.79, near), SEAT + lift(ANCHOR) + 0.01];
+    return high + (low - high) * t - 0.16 * Math.sin(t * Math.PI);
   };
   [-1, 1].forEach((k) => {
     const x = AXIS + k * CABLE;
     const line = [];
-    for (let z = -1.0; z > far; z -= z > -1.62 ? 0.31 : 0.09) line.push([x, sag(z), z]);
+    for (let z = ANCHOR; z > far; z -= 0.095) line.push([x, z > near ? sag(z) : raised(sag(z), z), z]);
     line.forEach((at, i) => {
-      if (i) model.tube(line[i - 1], at, 0.0088, 0.0088, cable, 7);
-      if (i > 2 && at[2] > away - 1.9 && at[1] > DECK + 0.05) {
-        model.tube([x, DECK, at[2]], at, 0.0014, 0.0014, cable, 3);
-        model.tube([x, at[1] - 0.012, at[2]], [x, at[1] + 0.006, at[2]], 0.0115, 0.0115, cable, 6);
+      if (i) model.tube(line[i - 1], at, 0.007, 0.007, cable, 7);
+      if (at[2] > away - 1.9 && at[1] > deckAt(at[2]) + 0.05) {
+        model.tube([x, deckAt(at[2]), at[2]], at, 0.0014, 0.0014, cable, 3);
+        model.tube([x, at[1] - 0.012, at[2]], [x, at[1] + 0.006, at[2]], 0.0092, 0.0092, cable, 6);
       }
     });
-    model.box(x, ground(x, -0.98) - 0.05, -0.98, 0.07, 0.11, 0.12, concrete);
+    model.box(x, SEAT + lift(ANCHOR) - 0.02, ANCHOR, 0.05, 0.05, 0.12, concrete);
   });
 }

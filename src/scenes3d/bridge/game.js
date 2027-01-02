@@ -1,12 +1,13 @@
 // Three friends throwing a frisbee: who has it, who it is going to, and where
 // everyone runs. No drawing here. Distances are in scene units.
 
-export const TALL = 0.085; // how tall a person is
-const RUN = 0.25;
-const GLIDE = 0.42; // how fast the disc flies
+export const FOOT = 1 / 134; // the whole scene is built to this scale
+export const TALL = 5.7 * FOOT; // how tall a person is
+const RUN = 0.14;
+const GLIDE = 0.25; // how fast the disc flies
 const READY = 1.9; // seconds from a catch to the next throw
-const WIDE = [[0.1, 0.45], [0.62, 0.3], [0.32, -0.22]];
-const CLOSE = [[0.09, 0.42], [0.3, 0.12], [0.14, -0.5]]; // to fit a phone held upright
+const WIDE = [[0.2, -0.95], [0.56, -1.2], [0.22, -1.45]];
+const CLOSE = [[0.14, -0.85], [0.34, -1.05], [0.14, -1.3]]; // to fit a phone held upright
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 export const smooth = (a, b, v) => {
@@ -23,7 +24,7 @@ export function createGame(random = Math.random, close = false) {
     game.to = (game.holder + (random() < 0.5 ? 1 : 2)) % 3;
     const { home } = players[game.to];
     const a = random() * Math.PI * 2;
-    const r = close ? 0.04 + random() * 0.07 : 0.06 + random() * 0.15;
+    const r = close ? 0.02 + random() * 0.04 : 0.03 + random() * 0.08;
     game.spot = [Math.max(0.06, home[0] + Math.cos(a) * r), home[1] + Math.sin(a) * r];
     const kind = random();
     game.high = kind < 0.25 ? 1.32 : kind < 0.45 ? 0.42 : 0.72; // over the head, by the knees, or at the chest
@@ -52,7 +53,7 @@ export function createGame(random = Math.random, close = false) {
       const arc = Math.sin(t * Math.PI);
       const [a, b] = [game.from, game.end];
       const bend = game.curve * arc;
-      game.disc = [a[0] + (b[0] - a[0]) * t - (b[2] - a[2]) * bend, a[1] + (b[1] - a[1]) * t + arc * 0.075, a[2] + (b[2] - a[2]) * t + (b[0] - a[0]) * bend];
+      game.disc = [a[0] + (b[0] - a[0]) * t - (b[2] - a[2]) * bend, a[1] + (b[1] - a[1]) * t + arc * 0.04, a[2] + (b[2] - a[2]) * t + (b[0] - a[0]) * bend];
       if (t >= 1) {
         game.flying = false;
         game.clock = 0;
@@ -82,7 +83,7 @@ export function createGame(random = Math.random, close = false) {
       p.phase += (p.speed / TALL) * 5.2 * dt;
       // Look where you run, and turn to the disc when you get there.
       const look = has ? [catcher.x, catcher.z] : [game.disc[0], game.disc[2]];
-      const want = far > 0.03 ? Math.atan2(-dz, dx) : Math.atan2(-(look[1] - p.z), look[0] - p.x);
+      const want = far > 0.015 ? Math.atan2(-dz, dx) : Math.atan2(-(look[1] - p.z), look[0] - p.x);
       p.face += turnTo(p.face, want) * (1 - Math.exp(-8 * dt));
       // Throwing: 0 at rest, 1 wound up, 2 let go, 3 followed through
       if (has) p.throwing = smooth(READY - 0.95, READY - 0.35, game.clock) + smooth(READY - 0.2, READY, game.clock);

@@ -5,14 +5,14 @@ import SceneView from '../../scenes/shared/SceneView';
 import { createScene } from './scene';
 import { createSound } from './sound';
 
-const still = { wide, tall, alt: 'Looking up at the St. Johns Bridge from Cathedral Park, with friends throwing a frisbee on the lawn' };
+const still = { wide, tall, alt: 'The St. Johns Bridge high above Cathedral Park, with kei trucks and old wagons crossing its deck' };
 
 const Bridge = (props) => (
   <SceneView
     {...props}
     createScene={createScene}
     createSound={createSound}
-    label="Friends throwing a frisbee under the concrete arches of the St. Johns Bridge as pigeons fly through"
+    label="Kei trucks, campers and old wagons crossing the St. Johns Bridge, high above friends throwing a frisbee in the park"
     still={still}
   />
 );

@@ -31,6 +31,7 @@ export function createModel() {
       v.fromBufferAttribute(p, i);
       if (shape) shape(v);
       v.applyMatrix4(at);
+      if (api.bend) api.bend(v);
       position.push(v.x, v.y, v.z);
       v.fromBufferAttribute(n, i).applyMatrix3(normals).normalize();
       normal.push(v.x, v.y, v.z);
@@ -48,6 +49,7 @@ export function createModel() {
   const tubes = {};
   const api = {
     add,
+    bend: null, // set to (v) => ... to move every point added from then on
     // x and z are the middle; y is the bottom.
     box(x, y, z, w, h, d, look, turn = 0) {
       place.q.setFromAxisAngle(UP, turn);

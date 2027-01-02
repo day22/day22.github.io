@@ -2,7 +2,9 @@
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
-export function createOrbit(canvas, { target, turn, rise, distance, limits, drift = 0.1, floor = 0.13, narrow = 0.62 }) {
+// `climb` lifts the point you look at as you rise, for scenes with something up high.
+export function createOrbit(canvas, { target: base, climb = 0, turn, rise, distance, limits, drift = 0.1, floor = 0.13, narrow = 0.62 }) {
+  const target = base.clone();
   const goal = { turn, rise, zoom: 1 };
   const now = { ...goal };
   const pointers = new Map();
@@ -93,6 +95,7 @@ export function createOrbit(canvas, { target, turn, rise, distance, limits, drif
       }
       const a = now.turn + Math.sin(time * 0.09) * drift * calm;
       const e = now.rise + Math.sin(time * 0.13 + 1) * 0.014 * calm;
+      target.y = base.y + Math.max(0, e - rise) * climb;
       // Narrow screens step back, so the whole scene still fits across.
       // They also stand a little higher, to see over the water.
       const low = Math.min(0.32, floor / Math.min(1, camera.aspect) ** 0.9);
