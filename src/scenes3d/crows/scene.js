@@ -3,7 +3,7 @@ import { createFlock } from '../../scenes/crows/flock';
 import { MIRROR } from '../shared/glsl';
 import { modelShader } from '../shared/model';
 import { createStage, isSmall } from '../shared/stage';
-import { crowModel } from '../shared/wings';
+import { crowModel, PLAIN_CROW } from '../shared/wings';
 import { buildCity } from './city';
 import { flight } from './flight';
 import { MIST, RIVER, sky, SUN, SURFACE } from './sky';
@@ -45,7 +45,7 @@ export const createScene = (canvas, options = {}) => {
     flock: (small) => createFlock(small ? 5400 : 10500, flight(small), () => city().perches),
     warmUp: 20,
     birds: {
-      size: 0.0108, model: crowModel(5), beat: [8, 4], roll: 0.3, perch: true, gloss: 0.12,
+      size: 0.0108, model: crowModel(4, true), plain: PLAIN_CROW, beat: [8, 4], roll: 0.3, perch: true, gloss: 0.12,
       color: 'vec3(0.018, 0.017, 0.024)', glow: 'vec3(0.004, 0.002, 0.002)',
       swell: `(1.0 + 0.9 * ${LOW})`, air: 'crowHaze',
     },

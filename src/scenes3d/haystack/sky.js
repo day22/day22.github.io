@@ -26,8 +26,8 @@ vec3 sky(vec3 d) {
   float mu = dot(d, SUN);
   // The first stars, away from the sun
   vec2 cell = d.xz / (0.35 + h) * 90.0;
-  float star = step(0.9965, hash(floor(cell))) * smoothstep(0.35, 0.0, length(fract(cell) - 0.5));
-  c += star * smoothstep(0.35, 0.75, h) * 0.5;
+  float star = step(0.9965, hash(floor(cell))) * smoothstep(0.13, 0.03, length(fract(cell) - 0.5)) * (0.7 + 0.3 * sin(uTime * 2.0 + cell.x * 3.0));
+  c += star * smoothstep(0.35, 0.75, h) * 1.1;
   // The sun, squashed a touch by the air
   float disc = smoothstep(0.99952, 0.99966, dot(normalize(d * vec3(1.0, 1.06, 1.0)), normalize(SUN * vec3(1.0, 1.06, 1.0))));
   c += vec3(26.0, 11.0, 3.6) * disc;
@@ -48,7 +48,7 @@ vec3 sky(vec3 d) {
   float land = smoothstep(2.05, 1.5, abs(around + 0.12));
   float ridge = land * (0.006 + 0.044 * fbm(vec2(around * 3.4 + 4.0, 1.0)) + 0.005 * noise(vec2(around * 90.0, 2.0)));
   float hills = smoothstep(0.0022, -0.0022, d.y - ridge);
-  c = mix(c, mix(air(vec3(d.x, 0.03, d.z)) * 0.55, vec3(0.050, 0.034, 0.080), 0.45), hills * step(0.001, ridge));
+  c = mix(c, mix(air(vec3(d.x, 0.03, d.z)) * 0.55, vec3(0.050, 0.034, 0.080), 0.45), hills * smoothstep(0.0, 0.008, ridge));
   return c;
 }
 

@@ -119,7 +119,7 @@ float mist(vec3 p) {
 `;
 
 export const SURFACE = `
-const int TOWER = 1; const int GLASS = 2; const int GRASS = 3; const int STONE = 4; const int METAL = 5; const int STREETS = 6;
+const int TOWER = 1; const int GLASS = 2; const int GRASS = 3; const int STONE = 4; const int METAL = 5; const int STREETS = 6; const int LANTERN = 7;
 void surface(int kind, vec3 p, inout vec3 n, inout vec3 c, inout vec3 glow, inout float gloss) {
   if (kind == TOWER) {
     // Windows, floor by floor. Each building's glow holds its own numbers:
@@ -144,6 +144,14 @@ void surface(int kind, vec3 p, inout vec3 n, inout vec3 c, inout vec3 glow, inou
     // Street light climbs the walls downtown.
     glow += vec3(1.0, 0.42, 0.15) * 0.085 * exp(-max(p.y - 0.03, 0.0) * 9.0) * smoothstep(0.3, 0.5, p.x) * smoothstep(-4.4, -3.0, p.z) * (1.0 - 0.6 * pane);
     gloss = pane * 0.5 * (1.0 - on);
+  } else if (kind == LANTERN) {
+    // A glass spire lit from inside: steel ribs over a glow that fades upward
+    vec2 g = vec2(abs(n.x) > abs(n.z) ? p.z : p.x, p.y) * vec2(165.0, 110.0), w = fwidth(g) * 0.8 + 0.1;
+    vec2 rib = smoothstep(w, vec2(0.0), abs(fract(g) - 0.5) - 0.38 + w * 0.5);
+    float glass = mix(0.72, rib.x * rib.y, smoothstep(0.9, 0.3, max(w.x, w.y)));
+    glow *= (0.18 + 0.82 * glass) * mix(1.25, 0.22, smoothstep(0.02, 0.22, p.y));
+    c *= 0.5;
+    gloss = 0.5;
   } else if (kind == GLASS) gloss = 0.6;
   else if (kind == GRASS) {
     float g = fbm(p.xz * 30.0) * 0.6 + noise(p.xz * 190.0) * 0.4;

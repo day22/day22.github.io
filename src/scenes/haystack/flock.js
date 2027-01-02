@@ -81,19 +81,27 @@ export function createFlock(count, { halfWidth, top, depth = DEPTH, obstacles = 
   // The visitor's cursor, flying through the flock like a falcon.
   const falcon = { x: 0, y: 0, force: 0 };
 
+  // At full speed the birds take turns: each one steers every other step, for
+  // both, and just glides in between. That halves the work, and nobody can see
+  // a thirtieth of a second.
+  let turn = 0;
+
   const step = (elapsed) => {
     const dt = Math.min(elapsed, MAX_STEP);
     if (!(dt > 0)) return;
     time += dt;
     moveLobes();
 
-    crowd.gather(pos, vel, active);
+    const turns = dt < 1 / 45;
+    const long = turns ? dt * 2 : dt; // how much steering a bird does now
+    turn = 1 - turn;
+    if (!turns || turn) crowd.gather(pos, vel, active);
     const { near: felt } = crowd;
 
     // Comfortable crowding scales with the flock, so any count looks alike.
     const packed = active / 210;
     const t = time;
-    const ease = 1 - Math.exp(-3.4 * dt);
+    const ease = 1 - Math.exp(-3.4 * long);
     const falconR = 0.3;
     let sumX = 0;
     let sumY = 0;
@@ -101,6 +109,7 @@ export function createFlock(count, { halfWidth, top, depth = DEPTH, obstacles = 
     let sumVX = 0;
     let sumVY = 0;
     let stir = 0;
+    let steered = 0;
 
     for (let i = 0, j = 0; i < active; i += 1, j += 3) {
       const x = pos[j];
@@ -109,6 +118,12 @@ export function createFlock(count, { halfWidth, top, depth = DEPTH, obstacles = 
       let vx = vel[j];
       let vy = vel[j + 1];
       let vz = vel[j + 2];
+      if (turns && (i & 1) === turn) {
+        pos[j] = x + vx * dt;
+        pos[j + 1] = y + vy * dt;
+        pos[j + 2] = z + vz * dt;
+        continue;
+      }
       const own = trait[i];
 
       crowd.feel(x, y, z);
@@ -199,14 +214,14 @@ export function createFlock(count, { halfWidth, top, depth = DEPTH, obstacles = 
         }
       }
 
-      vx += ax * dt;
-      vy += ay * dt;
-      vz += az * dt;
+      vx += ax * long;
+      vy += ay * long;
+      vz += az * long;
 
       // Birds can hurry but never hover.
       const speed = Math.sqrt(vx * vx + vy * vy + vz * vz) + 1e-5;
       const wanted = CRUISE * (0.88 + own * 0.24);
-      const held = Math.min(speed + (wanted - speed) * Math.min(1, dt * 2.2), CRUISE * 2.2);
+      const held = Math.min(speed + (wanted - speed) * Math.min(1, long * 2.2), CRUISE * 2.2);
       const fix = held / speed;
       vx *= fix;
       vy *= fix;
@@ -225,12 +240,14 @@ export function createFlock(count, { halfWidth, top, depth = DEPTH, obstacles = 
       sumVX += vx;
       sumVY += vy;
       stir += held;
+      steered += 1;
     }
 
-    mood.x = sumX / active;
-    mood.y = sumY / active;
-    mood.spread = Math.sqrt(Math.max(0, sumXX / active - mood.x * mood.x));
-    mood.stir = stir / active / CRUISE - 1;
+    steered = Math.max(1, steered);
+    mood.x = sumX / steered;
+    mood.y = sumY / steered;
+    mood.spread = Math.sqrt(Math.max(0, sumXX / steered - mood.x * mood.x));
+    mood.stir = stir / steered / CRUISE - 1;
     mood.heading = Math.atan2(sumVY, sumVX);
   };
 

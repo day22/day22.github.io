@@ -3,7 +3,7 @@ import { createFlock } from '../../scenes/arboretum/flock';
 import { createLeaves } from '../shared/leaves';
 import { modelShader } from '../shared/model';
 import { createStage, isSmall } from '../shared/stage';
-import { crowModel } from '../shared/wings';
+import { crowModel, PLAIN_CROW } from '../shared/wings';
 import { buildQuad, fallingPetals } from './quad';
 import { MIST, SKY, SUN, SURFACE } from './sky';
 import { buildWalker } from './walker';
@@ -36,7 +36,7 @@ export const createScene = (canvas, options = {}) => {
       const walker = buildWalker(clay, keep);
       return {
         solids: [new THREE.Mesh(keep(quad().model.build()), clay)],
-        leaves: [createLeaves(quad().leaves, tools), fallingPetals(small ? 130 : 340, tools)],
+        leaves: [createLeaves(quad().leaves, tools, true), fallingPetals(small ? 130 : 340, tools)],
         actors: [walker.actor],
         frame: (time, dt, flock) => walker.move(time, dt, flock.walker),
       };
@@ -44,7 +44,7 @@ export const createScene = (canvas, options = {}) => {
     flock: (small) => createFlock(small ? 48 : 96, { halfWidth: small ? 0.42 : 0.66, top: 0.68, solid: true }, () => quad().perches),
     warmUp: 1,
     birds: {
-      size: 0.05, model: crowModel(isSmall() ? 8 : 12), beat: [8, 5], roll: 0.25, perch: true, gloss: 0.035,
+      size: 0.05, model: crowModel(isSmall() ? 8 : 12), beat: [8, 5], roll: 0.25, perch: true, plain: PLAIN_CROW, gloss: 0.035,
       color: 'vec3(0.012, 0.012, 0.018)', glow: 'vec3(0.004, 0.003, 0.002)',
     },
     uniforms: () => ({}),

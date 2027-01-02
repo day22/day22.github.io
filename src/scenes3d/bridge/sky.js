@@ -83,8 +83,8 @@ void surface(int kind, vec3 p, inout vec3 n, inout vec3 c, inout vec3 glow, inou
     c *= mix(1.0, 0.86 + 0.14 * seam, near);
     float run = fbm(vec2(u * 44.0, p.y * 2.6 + 3.0));
     float streak = smoothstep(0.54, 0.74, run) * (0.35 + 0.65 * fbm(vec2(u * 12.0, p.y * 9.0 + 8.0)));
-    float speck = smoothstep(0.60, 0.72, fbm(vec2(u * 190.0, p.y * 130.0))) * smoothstep(0.42, 0.62, fbm(vec2(u * 11.0, p.y * 3.0 + 20.0)));
-    c = mix(c, vec3(0.045, 0.043, 0.038), clamp(streak * 0.75 + speck * near * 0.42, 0.0, 0.8));
+    float speck = smoothstep(0.56, 0.76, fbm(vec2(u * 260.0, p.y * 210.0))) * smoothstep(0.42, 0.62, fbm(vec2(u * 11.0, p.y * 3.0 + 20.0)));
+    c = mix(c, vec3(0.045, 0.043, 0.038), clamp(streak * 0.75 + speck * near * 0.2, 0.0, 0.8));
     c = mix(c, vec3(0.62, 0.59, 0.53), smoothstep(0.66, 0.76, fbm(vec2(u * 6.0 + 40.0, p.y * 7.0))) * 0.35);
     c = mix(c, vec3(0.13, 0.17, 0.06), smoothstep(0.30, 0.05, p.y + 0.12 * tone) * 0.5);
   } else if (kind == STEEL) {

@@ -68,8 +68,10 @@ const makePlates = (seed) => {
 export function rockGeometry({ outline, deep, seed, fine }, small) {
   const noise = makeNoise(seed);
   const plates = makePlates(seed);
-  const around = small ? 200 : 380;
-  const rows = small ? 130 : 250;
+  // The Needles are small in the picture, so they need fewer points.
+  const share = Math.max(0.5, Math.sqrt(fine));
+  const around = Math.round((small ? 180 : 300) * share);
+  const rows = Math.round((small ? 120 : 200) * share);
   const foot = outline[0][0];
   const top = outline[outline.length - 1][0];
   const edges = (y) => {
@@ -166,7 +168,10 @@ export const rockShader = {
 
       vec3 stone = mix(vec3(0.115, 0.088, 0.085), vec3(0.30, 0.225, 0.19), smoothstep(0.3, 0.72, g));
       float seam = fbm3(vPos * vec3(7.0, 38.0, 7.0));
-      stone *= mix(0.72, 1.18, smoothstep(0.35, 0.65, seam));
+      stone *= mix(0.66, 1.24, smoothstep(0.35, 0.65, seam));
+      // Deep cracks, running mostly up and down
+      float crack = abs(fbm3(vPos * vec3(13.0, 4.5, 13.0) + 9.0) - 0.48);
+      stone *= mix(0.62, 1.0, smoothstep(0.0, 0.06, crack));
       // Grass on the shoulders, pale where the seabirds roost
       float top = smoothstep(0.42, 0.72, n.y + (g - 0.5) * 0.6) * smoothstep(0.24, 0.36, vPos.y);
       stone = mix(stone, mix(vec3(0.085, 0.11, 0.045), vec3(0.17, 0.17, 0.07), g), top * 0.92);
@@ -180,12 +185,15 @@ export const rockShader = {
       float open = softSun(vPos + n * 0.008, 0.0045, 0.0022, turn);
       float ndl = max(dot(m, SUN), 0.0) * smoothstep(-0.05, 0.12, dot(n, SUN));
       float hollow = mix(0.6, 1.0, smoothstep(0.28, 0.62, g)) * mix(0.6, 1.0, smoothstep(0.0, 0.16, vPos.y)) * mix(0.3, 1.25, vOpen);
-      vec3 c = stone * (SUNLIGHT * ndl * open + skyLight(m) * hollow);
+      // The bright sea throws some of the sunset back up at the foot.
+      vec3 bounce = vec3(0.42, 0.135, 0.10) * (0.55 - 0.45 * m.y) * exp(-max(vPos.y, 0.0) * 5.5);
+      vec3 c = stone * (SUNLIGHT * ndl * open + skyLight(m) * hollow * 1.25 + bounce * hollow);
       // Light skimming the edge, and a wet gleam at the foot
-      float edge = pow(1.0 - clamp(dot(view, m), 0.0, 1.0), 4.0);
-      c += SUNLIGHT * edge * open * pow(max(dot(-view, SUN), 0.0), 2.0) * 0.11;
+      float edge = pow(1.0 - clamp(dot(view, m), 0.0, 1.0), 3.2);
+      c += SUNLIGHT * edge * open * pow(max(dot(-view, SUN), 0.0), 2.0) * 0.16;
       vec3 half_ = normalize(view + SUN);
-      c += SUNLIGHT * wet * open * pow(max(dot(m, half_), 0.0), 60.0) * 0.5 + sky(reflect(-view, m)) * wet * 0.06;
+      c += SUNLIGHT * wet * open * pow(max(dot(m, half_), 0.0), 60.0) * 0.5;
+      if (wet > 0.01) c += sky(reflect(-view, m)) * wet * 0.06;
       outColor = vec4(haze(c, vPos), 1.0);
     }`,
 };

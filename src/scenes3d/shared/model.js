@@ -22,7 +22,7 @@ export function createModel() {
   const place = { p: new THREE.Vector3(), q: new THREE.Quaternion(), s: new THREE.Vector3() };
   const UP = new THREE.Vector3(0, 1, 0);
 
-  const add = (geometry, at, { color: c = [0.5, 0.5, 0.5], glow: g = [0, 0, 0], kind: k = 0, shape } = {}) => {
+  const add = (geometry, at, { color: c = [0.5, 0.5, 0.5], glow: g = [0, 0, 0], kind: k = 0, shape, parts } = {}) => {
     const first = position.length / 3;
     const p = geometry.attributes.position;
     const n = geometry.attributes.normal;
@@ -36,7 +36,7 @@ export function createModel() {
       normal.push(v.x, v.y, v.z);
       tint.push(...c);
       glow.push(...g);
-      kind.push(k);
+      kind.push(parts ? k + 0.25 : k);
     }
     const list = geometry.index;
     if (list) for (let i = 0; i < list.count; i += 1) index.push(first + list.getX(i));
@@ -111,20 +111,23 @@ export function createModel() {
 // Paints a model. The scene supplies:
 //   void surface(int kind, vec3 p, inout vec3 n, inout vec3 color, inout vec3 glow, inout float gloss)
 //   vec3 lamps(vec3 p, vec3 n)   light from anything other than the sun and sky
+// Parts whose look has `parts: true` (branches) clear away right at the camera,
+// so you never end up staring at the inside of a tree.
 export const modelShader = (surface) => ({
   vertex: `in vec3 position; in vec3 normal; in vec3 aColor; in vec3 aGlow; in float aKind;
-    out vec3 vPos; out vec3 vNormal; out vec3 vColor; flat out vec3 vGlow; flat out int vKind;
+    out vec3 vPos; out vec3 vNormal; out vec3 vColor; flat out vec3 vGlow; flat out int vKind; flat out float vParts;
     void main() {
       vec4 p = modelMatrix * vec4(position, 1.0);
       mat3 m = mat3(modelMatrix);
       vNormal = m * (normal / vec3(dot(m[0], m[0]), dot(m[1], m[1]), dot(m[2], m[2])));
-      vPos = p.xyz; vColor = aColor; vGlow = aGlow; vKind = int(aKind + 0.5);
+      vPos = p.xyz; vColor = aColor; vGlow = aGlow; vKind = int(aKind + 0.5); vParts = aKind - float(vKind);
       gl_Position = projectionMatrix * viewMatrix * p;
     }`,
-  fragment: `in vec3 vPos; in vec3 vNormal; in vec3 vColor; flat in vec3 vGlow; flat in int vKind;
+  fragment: `in vec3 vPos; in vec3 vNormal; in vec3 vColor; flat in vec3 vGlow; flat in int vKind; flat in float vParts;
     ${surface}
     void main() {
       if (uClip > 0.5 && vPos.y < 0.0) discard;
+      if (vParts > 0.1 && smoothstep(0.26, 0.46, distance(vPos, cameraPosition)) < fract(52.983 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711, 0.00584)))) * 0.98 + 0.01) discard;
       vec3 flat_ = normalize(vNormal);
       vec3 n = flat_, c = vColor, glow = vGlow;
       float gloss = 0.0;
@@ -135,7 +138,7 @@ export const modelShader = (surface) => ({
       vec3 lit = c * (SUNLIGHT * ndl * open + skyLight(n) + lamps(vPos, n));
       float edge = pow(clamp(1.0 - dot(view, n), 0.0, 1.0), 4.0);
       lit += SUNLIGHT * edge * open * pow(max(dot(-view, SUN), 0.0), 2.0) * 0.07;
-      lit += sky(reflect(-view, n)) * gloss * (0.06 + 0.94 * edge);
+      if (gloss > 0.001) lit += sky(reflect(-view, n)) * gloss * (0.06 + 0.94 * edge);
       lit += SUNLIGHT * open * gloss * pow(max(dot(n, normalize(view + SUN)), 0.0), 90.0);
       outColor = vec4(haze(lit + glow, vPos), 1.0);
     }`,

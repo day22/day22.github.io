@@ -160,12 +160,27 @@ export function buildHawk(material, keep) {
   body.ball(0.05, 0.02, 0, 0.27, 0.08, 0.082, brown, 10);
   body.ball(0.31, 0.02, 0, 0.09, 0.07, 0.065, brown, 10);
   body.ball(0.41, 0.0, 0, 0.045, 0.022, 0.02, { color: rgb('#d9a441') }, 6);
-  for (let i = -2; i <= 2; i += 1) body.box(-0.47, 0.01 + Math.abs(i) * 0.004, i * 0.035, 0.46, 0.008, 0.05, i % 2 ? brown : pale, i * 0.09);
+  // Wings and tail are cut from sheets: [forward, out] around the outline.
+  const turn = new THREE.Matrix4();
+  const sheet = (model, points, y, k, look) => {
+    const outline = new THREE.Shape(points.map(([x, z]) => new THREE.Vector2(x, z)));
+    const cut = new THREE.ExtrudeGeometry(outline, { depth: 0.012, bevelEnabled: false });
+    model.add(cut, turn.makeRotationX((k * Math.PI) / 2).setPosition(0, y + k * 0.006, 0), look);
+  };
+  const dark = { color: rgb('#2f2224') };
+  const fan = (x0, x1, y, look) => {
+    const half = (x) => 0.06 + (-0.2 - x) * 0.16;
+    sheet(body, [[x0, -half(x0)], [x0, half(x0)], [x1, half(x1)], [x1 - 0.012, 0], [x1, -half(x1)]], y, 1, look);
+  };
+  fan(-0.2, -0.82, 0, pale);
+  [-0.4, -0.56, -0.74].forEach((x) => fan(x, x - 0.07, 0.003, dark));
   hawk.add(new THREE.Mesh(keep(body.build()), material));
   const wings = [1, -1].map((k) => {
     const wing = createModel();
-    [[0.03, 0.2, 0.34], [0.02, 0.42, 0.33], [-0.03, 0.62, 0.27]].forEach(([x, z, w], i) => wing.box(x, 0, z * k, w, 0.012, 0.24, i % 2 ? brown : pale));
-    for (let i = 0; i < 5; i += 1) wing.box(0.06 - i * 0.055, 0, (0.8 - i * 0.02) * k, 0.045, 0.008, 0.22 - i * 0.02, brown, k * (0.25 - i * 0.16));
+    // Broad and short, with the long feathers spread at the tip
+    sheet(wing, [[0.24, 0.03], [0.34, 0.3], [0.3, 0.5], [0.24, 0.66], [0.2, 0.88], [0.15, 0.74], [0.11, 0.92], [0.07, 0.75], [0.02, 0.9], [-0.01, 0.72], [-0.07, 0.83], [-0.09, 0.64], [-0.19, 0.5], [-0.22, 0.25], [-0.2, 0.03]], 0, k, pale);
+    sheet(wing, [[0.24, 0.03], [0.34, 0.3], [0.3, 0.5], [0.24, 0.66], [0.14, 0.62], [0.1, 0.3], [0.08, 0.03]], 0.006, k, brown);
+    [[0.3, 0.02], [0.45, 0.0], [0.6, 0.02]].forEach(([z, x]) => sheet(wing, [[x + 0.06, z], [x + 0.05, z + 0.05], [-0.19, z + 0.03], [-0.19, z - 0.02]], 0.003, k, dark));
     const pivot = new THREE.Group();
     pivot.add(new THREE.Mesh(keep(wing.build()), material));
     hawk.add(pivot);

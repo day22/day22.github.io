@@ -9,7 +9,7 @@ export function createDrift(count, { paint, keep }, { tints: all, size, top, fal
   const tints = new Float32Array(count * 3);
   for (let i = 0; i < count; i += 1) tints.set(all[Math.floor(random() * all.length)], i * 3);
   const geometry = keep(new THREE.InstancedBufferGeometry());
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute([0, -0.5, 0, 0.36, 0, 0.06, 0, 0.5, 0, 0, -0.5, 0, 0, 0.5, 0, -0.36, 0, 0.06], 3));
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute([1, -1].flatMap((k) => [0, -0.5, 0, 0.32 * k, -0.18, 0.1, 0.34 * k, 0.18, 0.13, 0, -0.5, 0, 0.34 * k, 0.18, 0.13, 0, 0.45, 0]), 3));
   geometry.setAttribute('aSeed', new THREE.InstancedBufferAttribute(seeds, 4));
   geometry.setAttribute('aTint', new THREE.InstancedBufferAttribute(tints, 3));
   geometry.instanceCount = count;

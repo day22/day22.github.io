@@ -14,14 +14,16 @@ const SceneView = ({ createScene, createSound, label, still, soundOn, onReady })
     if (!live) return undefined;
     let scene;
     try {
-      scene = createScene(canvasRef.current, { onLost: () => setMode('still') });
+      scene = createScene(canvasRef.current, {
+        onLost: () => setMode('still'),
+        onReady: () => setMode('live'),
+      });
     } catch (error) {
       setMode('still');
       return undefined;
     }
     scene.onFrame((state) => soundRef.current && soundRef.current.update(state));
-    scene.start();
-    setMode('live');
+    if (!document.hidden) scene.start();
 
     const box = boxRef.current;
     const onMove = (e) => {

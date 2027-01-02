@@ -75,20 +75,27 @@ export function createFlock(count, room, random = Math.random) {
   const falcon = { x: 0, y: 0, force: 0 }; // the cursor
   const hawk = createHawk(random);
 
+  // At full speed the birds in the open sky steer every other step, for both,
+  // and glide in between. The ones in the funnel turn too tightly for that.
+  let turn = 0;
+
   const step = (elapsed) => {
-    const dt = Math.min(elapsed, MAX_STEP);
-    if (!(dt > 0)) return;
-    time += dt;
+    const tiny = Math.min(elapsed, MAX_STEP);
+    if (!(tiny > 0)) return;
+    time += tiny;
     moveWheel();
-    hawk.step(time, dt, bounds, MOUTH);
+    hawk.step(time, tiny, bounds, MOUTH);
+    const turns = tiny < 1 / 45;
+    turn = 1 - turn;
     const threats = [falcon, hawk].filter(({ force }) => force > 0.01);
-    crowd.gather(pos, vel, active);
+    if (!turns || turn) crowd.gather(pos, vel, active);
     const { near } = crowd;
     const t = time;
     const packed = active / 170;
-    const letGo = eagerness() * dt;
+    const eager = eagerness();
     let pouring = 0;
     let stir = 0;
+    let steered = 0;
     let sumX = 0;
 
     for (let i = 0, j = 0; i < active; i += 1, j += 3) {
@@ -98,6 +105,14 @@ export function createFlock(count, room, random = Math.random) {
       let vx = vel[j];
       let vy = vel[j + 1];
       let vz = vel[j + 2];
+      const pour = role[i] === POURING;
+      if (turns && !pour && (i & 1) === turn) {
+        pos[j] = x + vx * tiny;
+        pos[j + 1] = y + vy * tiny;
+        pos[j + 2] = z + vz * tiny;
+        continue;
+      }
+      const dt = turns && !pour ? tiny * 2 : tiny; // how much steering to do now
       const own = trait[i];
       const whim = sin(own * 6283 + t * 2.6);
 
@@ -106,7 +121,6 @@ export function createFlock(count, room, random = Math.random) {
       let wy;
       let wz;
       let grip;
-      const pour = role[i] === POURING;
       const mx = x - MOUTH.x;
       const rm = Math.sqrt(mx * mx + z * z) + 1e-4;
 
@@ -142,7 +156,7 @@ export function createFlock(count, room, random = Math.random) {
         wy = Math.max(-0.3, Math.min(0.3, (level - y) * 1.6));
         grip = role[i] === ARRIVING ? 1.3 : 1.8;
         if (role[i] === ARRIVING && r < wheel.reach) role[i] = WHEELING;
-        if (role[i] === WHEELING && r < wheel.reach * 0.9 && random() < letGo * (1.6 - own)) role[i] = POURING;
+        if (role[i] === WHEELING && r < wheel.reach * 0.9 && random() < eager * dt * (1.6 - own)) role[i] = POURING;
       }
 
       const chase = 1 - Math.exp(-grip * dt);
@@ -189,18 +203,19 @@ export function createFlock(count, room, random = Math.random) {
       vel[j] = vx;
       vel[j + 1] = vy;
       vel[j + 2] = vz;
-      pos[j] = x + vx * dt;
-      pos[j + 1] = y + vy * dt;
-      pos[j + 2] = z + vz * dt;
+      pos[j] = x + vx * tiny;
+      pos[j + 1] = y + vy * tiny;
+      pos[j + 2] = z + vz * tiny;
+      steered += 1;
       sumX += x;
       stir += Math.sqrt(vx * vx + vy * vy + vz * vz);
 
       if (pour && pos[j + 1] < MOUTH.y - 0.012) enter(i);
     }
 
-    mood.x = sumX / active;
+    mood.x = sumX / Math.max(1, steered);
     mood.spread = wheel.reach;
-    mood.stir = stir / active / CRUISE - 1;
+    mood.stir = stir / Math.max(1, steered) / CRUISE - 1;
     mood.pouring = pouring / active;
     mood.cheer = hawk.cheer;
   };

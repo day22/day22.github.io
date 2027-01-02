@@ -1,28 +1,43 @@
 // Pieces every 3D scene's shaders share.
+
+// Random numbers for noise(), worked out once. Clouds, stone and water ask for
+// them dozens of times a pixel, and looking them up halves the cost of a frame.
+export function noiseTable(toHalf) {
+  const SIZE = 256;
+  const value = (x, y) => {
+    const fract = (n) => n - Math.floor(n);
+    const [a, b] = [fract(x * 0.1031), fract(y * 0.1031)];
+    const d = a * (b + 33.33) + b * (a + 33.33) + a * (a + 33.33);
+    return fract((a + b + d * 2) * (a + d));
+  };
+  const table = new Uint16Array(SIZE * SIZE * 2);
+  for (let y = 0; y < SIZE; y += 1) {
+    for (let x = 0; x < SIZE; x += 1) {
+      const k = (y * SIZE + x) * 2;
+      table[k] = toHalf(value(x, y));
+      table[k + 1] = toHalf(value((x + 37) % SIZE, (y + 113) % SIZE));
+    }
+  }
+  return table;
+}
+
 export const NOISE = `
 float hash(vec2 p) {
   vec3 q = fract(vec3(p.xyx) * 0.1031);
   q += dot(q, q.yzx + 33.33);
   return fract((q.x + q.y) * q.z);
 }
-float hash3(vec3 p) {
-  p = fract(p * 0.1031);
-  p += dot(p, p.zyx + 31.32);
-  return fract((p.x + p.y) * p.z);
-}
+uniform sampler2D uNoise;
 float noise(vec2 p) {
   vec2 i = floor(p), f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x),
-             mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+  return textureLod(uNoise, (i + f * f * (3.0 - 2.0 * f) + 0.5) / 256.0, 0.0).r;
 }
+// Green holds the layer one step further along z, so a single look does for both.
 float noise3(vec3 p) {
   vec3 i = floor(p), f = fract(p);
   f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(mix(hash3(i), hash3(i + vec3(1, 0, 0)), f.x),
-                 mix(hash3(i + vec3(0, 1, 0)), hash3(i + vec3(1, 1, 0)), f.x), f.y),
-             mix(mix(hash3(i + vec3(0, 0, 1)), hash3(i + vec3(1, 0, 1)), f.x),
-                 mix(hash3(i + vec3(0, 1, 1)), hash3(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+  vec2 two = textureLod(uNoise, (i.xy + mod(i.z, 256.0) * vec2(37.0, 113.0) + f.xy + 0.5) / 256.0, 0.0).rg;
+  return mix(two.r, two.g, f.z);
 }
 float fbm(vec2 p) {
   float v = 0.0, a = 0.5;
@@ -51,7 +66,10 @@ float softSun(vec3 p, float bias, float spread, float turn) {
   if (s.x < 0.0 || s.x > 1.0 || s.y < 0.0 || s.y > 1.0 || s.z > 1.0) return 1.0;
   float sum = 0.0;
   for (int i = 0; i < 20; i++) {
-    float k = float(i);
+    // Four looks around the rim and one in the middle. If they agree, as they
+    // do nearly everywhere, there is no shadow edge here and that settles it.
+    if (i == 5 && (sum < 0.5 || sum > 4.5)) return sum / 5.0;
+    float k = float(i < 4 ? i + 16 : i - 4);
     float a = k * 2.39996 + turn * 6.2832;
     vec2 o = vec2(cos(a), sin(a)) * sqrt((k + 0.5) / 20.0) * spread;
     sum += step(s.z - bias, textureLod(uSunMap, s.xy + o, 0.0).r);

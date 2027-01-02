@@ -61,7 +61,7 @@ const compile = (gl, vertex, fragment) => {
 //   birds      { count, vertex, corners, size, mirrored }
 //   warmUp     seconds to fly before the first frame
 //   uniforms   (time, flock) => extra numbers for both shaders
-export function createStage(canvas, { onLost }, def) {
+export function createStage(canvas, { onLost, onReady }, def) {
   const gl = canvas.getContext('webgl2', { alpha: false, antialias: true, powerPreference: 'high-performance' });
   if (!gl) throw new Error('WebGL 2 is not available');
 
@@ -263,6 +263,7 @@ export function createStage(canvas, { onLost }, def) {
     last = 0;
   };
   const start = () => {
+    if (onReady) onReady();
     if (!frame) frame = requestAnimationFrame(tick);
   };
 

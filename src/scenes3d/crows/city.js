@@ -10,7 +10,7 @@ import { fromLane, LANES, TOWERS } from './streets';
 // Portland from the air, looking south: the river and its bridges, downtown on
 // the west bank, and the wooded hills behind it that the crows come home to.
 
-const [TOWER, GLASS, GRASS, STONE, METAL, STREETS] = [1, 2, 3, 4, 5, 6];
+const [TOWER, GLASS, GRASS, STONE, METAL, STREETS, LANTERN] = [1, 2, 3, 4, 5, 6, 7];
 
 // One bank of the river, as a sheet that follows the water's edge.
 function bank(side, height) {
@@ -133,7 +133,7 @@ export function buildCity(small) {
   }
   // The Convention Center's twin glass spires
   [-1.02, -0.9].forEach((x) => {
-    const green = { color: rgb('#4f9a90'), glow: rgb('#8fffdc', 0.13), kind: GLASS };
+    const green = { color: rgb('#4f9a90'), glow: rgb('#7dffd2', 0.42), kind: LANTERN };
     model.box(x, FLAT, -0.62, 0.036, 0.1, 0.036, green);
     model.tube([x, FLAT + 0.1, -0.62], [x, FLAT + 0.2, -0.62], 0.0255, 0.0008, green, 4);
   });
@@ -143,7 +143,7 @@ export function buildCity(small) {
   const slope = [
     [1.86, -1.62], [1.98, -1.95], [1.8, -2.2], [2.16, -2.12], [2.02, -2.42], [2.34, -2.36], [1.84, -2.72], [2.2, -2.7],
     [2.44, -2.78], [2.06, -3.02], [2.62, -3.1], [2.3, -3.2],
-  ].map(([x, z], i) => ({ at: [x, z], tall: 0.25 + ((i * 7) % 5) * 0.022 }));
+  ].map(([x, z], i) => ({ at: [x, z], tall: 0.32 + ((i * 7) % 5) * 0.025 }));
 
   // Woods: firs over the hills, and street trees below
   const cone = (x, z, tall, hex) => {
@@ -189,7 +189,7 @@ export function buildCity(small) {
   ];
   roost.concat(slope).forEach(({ at: [x, z], ...tree }, i) => {
     const levels = i < 2 ? (small ? 6 : 7) : small ? 4 : 5;
-    const grown = growTree(model, { ...tree, at: [x, groundAt(x, z), z], thick: 0.027, levels, spread: 0.7, look: bark, random, sides: i < 2 ? 7 : 5 });
+    const grown = growTree(model, { ...tree, at: [x, groundAt(x, z), z], thick: i < roost.length ? 0.027 : 0.034, levels, spread: 0.7, look: bark, random, sides: i < 2 ? 7 : 5 });
     grown.perches.forEach(({ at: [px, py, pz], level }) => {
       if (level >= 3 && random() < (i < 2 ? 0.3 : i < roost.length ? 0.55 : 0.6)) perches.push({ x: px, y: py, z: -pz, tree: i });
     });

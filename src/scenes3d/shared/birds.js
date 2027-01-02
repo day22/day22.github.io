@@ -55,18 +55,25 @@ vec3 place(out vec3 centre) {
 }
 `;
 
-export function createBirds({ flock, count, size, roll = 0.75, beat = [17, 9], perch = false, model = STARLING, color, glow, gloss = 0, swell = '1.0', air = 'haze', shared, sky }) {
+export function createBirds({ flock, count, size, roll = 0.75, beat = [17, 9], perch = false, model = STARLING, plain: plainly, color, glow, gloss = 0, swell = '1.0', air = 'haze', shared, sky }) {
   const MOVE = move(swell);
-  const geometry = new THREE.InstancedBufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(model.flatMap(({ at }) => at), 3));
-  geometry.setAttribute('aOut', new THREE.Float32BufferAttribute(model.flatMap(({ out }) => out), 3));
-  geometry.setAttribute('aWing', new THREE.Float32BufferAttribute(model.map(({ wing }) => wing), 1));
   const pos = new THREE.InstancedBufferAttribute(flock.pos, 3).setUsage(THREE.DynamicDrawUsage);
   const vel = new THREE.InstancedBufferAttribute(flock.vel, 3).setUsage(THREE.DynamicDrawUsage);
-  geometry.setAttribute('aPos', pos);
-  geometry.setAttribute('aVel', vel);
-  geometry.setAttribute('aTrait', new THREE.InstancedBufferAttribute(flock.trait, 1));
-  geometry.instanceCount = count;
+  const trait = new THREE.InstancedBufferAttribute(flock.trait, 1);
+  const shape = (corners) => {
+    const made = new THREE.InstancedBufferGeometry();
+    made.setAttribute('position', new THREE.Float32BufferAttribute(corners.flatMap(({ at }) => at), 3));
+    made.setAttribute('aOut', new THREE.Float32BufferAttribute(corners.flatMap(({ out }) => out), 3));
+    made.setAttribute('aWing', new THREE.Float32BufferAttribute(corners.map(({ wing }) => wing), 1));
+    made.setAttribute('aPos', pos);
+    made.setAttribute('aVel', vel);
+    made.setAttribute('aTrait', trait);
+    made.instanceCount = count;
+    return made;
+  };
+  const geometry = shape(model);
+  // Shadows and reflections get by with a plainer bird.
+  const plain = plainly ? shape(plainly) : geometry;
 
   const own = { uAhead: { value: 0 }, uSize: { value: size }, uRoll: { value: roll }, uBeat: { value: new THREE.Vector2(...beat) }, uPerch: { value: perch ? 1 : 0 } };
   const material = new THREE.RawShaderMaterial({
@@ -114,7 +121,7 @@ export function createBirds({ flock, count, size, roll = 0.75, beat = [17, 9], p
   });
   const mesh = new THREE.Mesh(geometry, material);
   mesh.frustumCulled = false;
-  const caster = new THREE.Mesh(geometry, dark);
+  const caster = new THREE.Mesh(plain, dark);
   caster.frustumCulled = false;
 
   return {
@@ -124,13 +131,18 @@ export function createBirds({ flock, count, size, roll = 0.75, beat = [17, 9], p
       pos.needsUpdate = true;
       vel.needsUpdate = true;
       geometry.instanceCount = flock.active;
+      plain.instanceCount = flock.active;
       own.uSize.value = size * Math.min(1.5, Math.sqrt(count / flock.active));
+    },
+    simple(on) {
+      mesh.geometry = on ? plain : geometry;
     },
     ahead(seconds) {
       own.uAhead.value = seconds;
     },
     dispose() {
       geometry.dispose();
+      plain.dispose();
       material.dispose();
       dark.dispose();
     },

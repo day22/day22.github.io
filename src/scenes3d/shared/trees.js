@@ -8,7 +8,8 @@ const unit = (a) => {
 
 // Limbs fork and fork again, each bending back toward the light. Returns the
 // perches (spots along the upper limbs) and the tips.
-export function growTree(model, { at, tall, thick = 0.028, levels = 6, spread = 0.62, lean = [0, 0, 0], look, random, sides = 7 }) {
+export function growTree(model, { at, tall, thick = 0.028, levels = 6, spread = 0.62, lean = [0, 0, 0], look: bark, random, sides = 7 }) {
+  const look = { ...bark, parts: true };
   const perches = [];
   const tips = [];
   const limb = (from, dir, long, r, level) => {
@@ -60,7 +61,8 @@ export function leafCrown(list, { centres, reach, count, size, tints, random, fl
 }
 
 // A fir: tiers of drooping needle sprays, wide at the bottom.
-export function growFir(model, list, { at, tall, wide = 0.2, count, look, tints, random }) {
+export function growFir(model, list, { at, tall, wide = 0.2, count, look: bark, tints, random }) {
+  const look = { ...bark, parts: true };
   model.tube(at, add(at, [0, 1, 0], tall * 0.95), tall * 0.016, tall * 0.002, look, 5);
   const tiers = 15;
   for (let i = 0; i < count; i += 1) {

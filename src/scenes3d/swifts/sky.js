@@ -24,8 +24,8 @@ vec3 sky(vec3 d) {
   float h = max(d.y, 0.0);
   float mu = dot(d, SUN);
   vec2 cell = d.xz / (0.35 + h) * 80.0;
-  float star = step(0.9955, hash(floor(cell))) * smoothstep(0.32, 0.0, length(fract(cell) - 0.5));
-  c += star * smoothstep(0.22, 0.6, h) * 0.55;
+  float star = step(0.9955, hash(floor(cell))) * smoothstep(0.13, 0.03, length(fract(cell) - 0.5)) * (0.7 + 0.3 * sin(uTime * 2.0 + cell.x * 3.0));
+  c += star * smoothstep(0.22, 0.6, h) * 1.1;
   // Thin cloud, still catching light from below
   vec2 p = d.xz / (h + 0.12);
   vec2 q = mat2(0.94, 0.34, -0.34, 0.94) * p * vec2(0.5, 1.5) + uTime * vec2(0.003, 0.001);
@@ -97,8 +97,13 @@ void surface(int kind, vec3 p, inout vec3 n, inout vec3 c, inout vec3 glow, inou
     c *= mix(0.62, 1.0, smoothstep(-0.01, 0.05, p.y));
   } else if (kind == GLASS) {
     gloss = 1.0;
-    // Rooms with the lights on are not evenly bright.
-    glow *= 0.65 + 0.7 * noise(p.xy * 46.0 + 3.0) + 0.25 * smoothstep(0.0, 0.02, fract(p.y * 13.0) * 0.05);
+    // A look into the room: follow the ray to the back wall, where shelves and
+    // pictures stand against the lamplight. They shift as you move past.
+    vec3 ray = normalize(p - cameraPosition);
+    vec3 q = p + ray * (0.05 / max(abs(dot(ray, n)), 0.2));
+    vec2 shelf = vec2(q.x + q.z, q.y) * vec2(64.0, 46.0);
+    float thing = smoothstep(0.52, 0.60, noise(vec2(floor(shelf.x) * 1.7, floor(shelf.y * 0.5) * 2.3 + 5.0))) * smoothstep(0.0, 0.12, fract(shelf.x)) * smoothstep(1.0, 0.88, fract(shelf.x));
+    glow *= (0.50 + 0.85 * noise(vec2(q.x + q.z, q.y) * 21.0 + 3.0)) * mix(1.0, 0.42, thing);
   } else if (kind == GRASS) {
     float near = smoothstep(2.4, 0.6, distance(p, cameraPosition));
     float g = mix(0.5, fbm(p.xz * 26.0) * 0.6 + noise(p.xz * 210.0) * 0.4, 0.25 + 0.75 * near);

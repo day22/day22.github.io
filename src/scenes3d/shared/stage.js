@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { createBirds } from './birds';
-import { SHADOW, NOISE } from './glsl';
+import { SHADOW, NOISE, noiseTable } from './glsl';
 import { createOrbit } from './orbit';
 
 // Runs a 3D scene. Every frame:
@@ -9,6 +9,10 @@ import { createOrbit } from './orbit';
 //   3. the scene itself, in HDR
 //   4. light shafts: a walk through the mist, asking what the sun can reach
 //   5. bloom, color and grain
+//
+// Before the first frame it gets ready in the background: the graphics card
+// builds its programs while the flock flies itself into shape, a slice at a
+// time, so the page never freezes. Then it calls onReady.
 //
 // The definition:
 //   sun        direction to the sun
@@ -22,13 +26,18 @@ import { createOrbit } from './orbit';
 //   mist       GLSL float mist(vec3 p)
 //   uniforms   (time, flock) => extra numbers for the shaders
 
+// How sharp this device can draw and still move smoothly. Kept between scenes,
+// so the next one doesn't have to stumble its way down again.
+let quality = 1;
+let settled = false;
+
 export const isSmall = () => Math.min(window.innerWidth, window.innerHeight) < 600;
 
 const COVER = `precision highp float;
 out vec2 vUv;
 void main() { vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); vUv = p; gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`;
 
-export function createStage(canvas, { onLost }, def) {
+export function createStage(canvas, { onLost, onReady }, def) {
   const small = isSmall();
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance' });
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace; // the last pass does this itself
@@ -64,7 +73,15 @@ export function createStage(canvas, { onLost }, def) {
   const shafts = [target(), target()];
   const blooms = Array.from({ length: small ? 5 : 6 }, () => target());
 
+  const noise = keep(new THREE.DataTexture(noiseTable(THREE.DataUtils.toHalfFloat), 256, 256, THREE.RGFormat, THREE.HalfFloatType));
+  noise.wrapS = THREE.RepeatWrapping;
+  noise.wrapT = THREE.RepeatWrapping;
+  noise.minFilter = THREE.LinearFilter;
+  noise.magFilter = THREE.LinearFilter;
+  noise.needsUpdate = true;
+
   const shared = {
+    uNoise: { value: noise },
     uTime: { value: 0 },
     uSunMatrix: { value: new THREE.Matrix4().multiplyMatrices(sunCamera.projectionMatrix, sunCamera.matrixWorldInverse) },
     uSunMap: { value: shade.depthTexture },
@@ -148,7 +165,6 @@ export function createStage(canvas, { onLost }, def) {
   if (water) world.add(water);
 
   const flock = def.flock(small);
-  for (let i = 0; i < def.warmUp * 30; i += 1) flock.step(1 / 30);
   const birds = keep(createBirds({ flock, shared, sky: `${glsl.replace('uniform float uTime;', '')}`, count: flock.active, ...def.birds }));
   world.add(birds.mesh);
   casters.add(birds.caster);
@@ -161,8 +177,9 @@ export function createStage(canvas, { onLost }, def) {
   sheet.geometry.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(9), 3));
   sheet.frustumCulled = false;
   screen.add(sheet);
-  const pass = (fragment, uniforms) =>
-    keep(
+  const passes = new THREE.Scene(); // only so they can be built ahead
+  const pass = (fragment, uniforms) => {
+    const material = keep(
       new THREE.RawShaderMaterial({
         glslVersion: THREE.GLSL3,
         depthTest: false,
@@ -172,6 +189,9 @@ export function createStage(canvas, { onLost }, def) {
         fragmentShader: `precision highp float; precision highp sampler2D; in vec2 vUv; out vec4 outColor; ${fragment}`,
       })
     );
+    passes.add(new THREE.Mesh(sheet.geometry, material));
+    return material;
+  };
   const run = (material, to) => {
     sheet.material = material;
     renderer.setRenderTarget(to);
@@ -184,10 +204,34 @@ export function createStage(canvas, { onLost }, def) {
     ${glsl}
     uniform sampler2D uDepth;
     uniform mat4 uBack;
+    uniform vec2 uReach;
     ${def.mist}
+    vec3 spot(vec2 uv) {
+      vec4 p = uBack * vec4(uv * 2.0 - 1.0, texture(uDepth, uv).r * 2.0 - 1.0, 1.0);
+      return p.xyz / p.w;
+    }
+    // Corners and crevices, where less of the sky gets in: look around each
+    // spot for anything nearby that stands in front of its surface.
+    float tucked(vec3 p, float turn) {
+      vec2 texel = 1.0 / vec2(textureSize(uDepth, 0));
+      vec3 r = spot(vUv + vec2(texel.x, 0.0)) - p, l = p - spot(vUv - vec2(texel.x, 0.0));
+      vec3 t = spot(vUv + vec2(0.0, texel.y)) - p, b = p - spot(vUv - vec2(0.0, texel.y));
+      vec3 n = normalize(cross(dot(r, r) < dot(l, l) ? r : l, dot(t, t) < dot(b, b) ? t : b));
+      float away = distance(p, uEye);
+      const int LOOKS = ${small ? 7 : 11};
+      float sum = 0.0;
+      for (int i = 0; i < LOOKS; i++) {
+        float k = (float(i) + 0.5) / float(LOOKS);
+        float a = float(i) * 2.39996 + turn * 6.2832;
+        vec3 v = spot(vUv + vec2(cos(a), sin(a)) * uReach * (0.15 + 0.85 * k) / away) - p;
+        float d = dot(v, v);
+        sum += max(dot(v, n) - 0.0015 * away, 0.0) / (d + 0.00012) * smoothstep(0.0049, 0.0016, d);
+      }
+      return mix(max(0.25, 1.0 - sum / float(LOOKS) * 0.055), 1.0, smoothstep(2.5, 6.0, away));
+    }
     void main() {
-      vec4 end = uBack * vec4(vUv * 2.0 - 1.0, texture(uDepth, vUv).r * 2.0 - 1.0, 1.0);
-      vec3 ray = end.xyz / end.w - uEye;
+      vec3 end = spot(vUv);
+      vec3 ray = end - uEye;
       float start = min(uExtra, length(ray));
       float far = min(length(ray) - start, 5.5);
       vec3 dir = normalize(ray);
@@ -205,16 +249,20 @@ export function createStage(canvas, { onLost }, def) {
         sum += d * sunAt(p, 0.003) * exp(-thick * 0.8);
       }
       if (!(sum >= 0.0 && sum < 1e4)) sum = 0.0;
-      outColor = vec4(SUNLIGHT * sum * phase, 1.0);
+      outColor = vec4(SUNLIGHT * sum * phase, tucked(end, jitter));
     }`,
-    { ...shared, uDepth: { value: main.depthTexture }, uBack: { value: new THREE.Matrix4() }, uEye: { value: camera.position } }
+    { ...shared, uDepth: { value: main.depthTexture }, uBack: { value: new THREE.Matrix4() }, uEye: { value: camera.position }, uReach: { value: new THREE.Vector2() } }
   );
   const blurPass = pass(
     `uniform sampler2D uFrom; uniform vec2 uStep;
     void main() {
-      vec3 c = vec3(0.0); float w = 0.0;
-      for (int i = -4; i <= 4; i++) { float k = exp(-float(i * i) * 0.13); c += texture(uFrom, vUv + uStep * float(i)).rgb * k; w += k; }
-      outColor = vec4(c / w, 1.0);
+      vec4 c = vec4(0.0); float w = 0.0;
+      for (int i = -4; i <= 4; i++) {
+        vec4 s = texture(uFrom, vUv + uStep * float(i));
+        vec2 k = exp(-float(i * i) * vec2(0.13, 0.3)); // the crevices stay crisper than the light
+        c += s * k.xxxy; w += k.x;
+      }
+      outColor = vec4(c.rgb / w, c.a / 3.2346);
     }`,
     { uFrom: { value: null }, uStep: { value: new THREE.Vector2() } }
   );
@@ -246,7 +294,7 @@ export function createStage(canvas, { onLost }, def) {
   upPass.blending = THREE.AdditiveBlending;
   upPass.transparent = true;
   const lastPass = pass(
-    `uniform sampler2D uMain, uShafts, uBloom; uniform float uTime, uAspect;
+    `uniform sampler2D uMain, uShafts, uBloom, uDepth; uniform float uTime, uAspect;
     float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
     // The filmic curve, with shadows leaning violet and lights leaning gold
     vec3 film(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
@@ -254,7 +302,11 @@ export function createStage(canvas, { onLost }, def) {
       vec3 c = texture(uMain, vUv).rgb;
       // A stray bad pixel borrows its neighbor's color.
       if (!(c.r + c.g + c.b >= 0.0 && c.r + c.g + c.b < 1e4)) c = texelFetch(uMain, ivec2(gl_FragCoord.xy) + ivec2(2, 0), 0).rgb;
-      c += texture(uShafts, vUv).rgb;
+      vec4 air = texture(uShafts, vUv);
+      // Crevices dim what the sky lights, not what glows or sits in the sun.
+      float dim = texture(uDepth, vUv).r > 0.999995 ? 1.0 : air.a;
+      c *= mix(dim, 1.0, smoothstep(${((def.exposure ? 0.5 / def.exposure : 0.6)).toFixed(3)}, ${((def.exposure ? 2 / def.exposure : 2.4)).toFixed(3)}, max(c.r, max(c.g, c.b))));
+      c += air.rgb;
       c += max(texture(uBloom, vUv).rgb * 0.045 - 0.012, 0.0);
       vec2 off = (vUv - 0.5) * vec2(min(uAspect, 1.4), 1.0);
       c *= 1.0 - dot(off, off) * 0.62;
@@ -264,10 +316,9 @@ export function createStage(canvas, { onLost }, def) {
       c += (hash(gl_FragCoord.xy + fract(uTime) * 91.0) - 0.5) / 90.0;
       outColor = vec4(c, 1.0);
     }`,
-    { uMain: { value: main.texture }, uShafts: { value: shafts[0].texture }, uBloom: { value: blooms[0].texture }, uTime: shared.uTime, uAspect: { value: 1 } }
+    { uMain: { value: main.texture }, uShafts: { value: shafts[0].texture }, uBloom: { value: blooms[0].texture }, uDepth: { value: main.depthTexture }, uTime: shared.uTime, uAspect: { value: 1 } }
   );
 
-  let quality = 1;
   // Resizing wipes the canvas, so it waits until just before the next frame is
   // drawn. Done any later, the screen would flash black.
   let stale = false;
@@ -288,6 +339,8 @@ export function createStage(canvas, { onLost }, def) {
     camera.aspect = wide / tall;
     camera.updateProjectionMatrix();
     lastPass.uniforms.uAspect.value = camera.aspect;
+    // How much of the picture a small step spans, at a distance of one
+    shaftPass.uniforms.uReach.value.set(1 / camera.aspect, 1).multiplyScalar(0.055 / (2 * Math.tan((camera.fov * Math.PI) / 360)));
     shared.uPixel.value = (2 * Math.tan((camera.fov * Math.PI) / 360)) / h;
   };
   resize();
@@ -315,7 +368,9 @@ export function createStage(canvas, { onLost }, def) {
       shared.uClip.value = 1;
       renderer.setRenderTarget(mirror);
       renderer.clear();
+      birds.simple(true);
       renderer.render(world, below);
+      birds.simple(false);
       water.visible = true;
       shared.uClip.value = 0;
     }
@@ -351,7 +406,6 @@ export function createStage(canvas, { onLost }, def) {
   let ahead = 0;
   let frame = 0;
   let last = 0;
-  let slow = 0;
   let effort = 4;
   let onFrame = null;
   const caster = new THREE.Raycaster();
@@ -403,14 +457,61 @@ export function createStage(canvas, { onLost }, def) {
     draw();
     if (onFrame) onFrame({ time, mood: flock.mood, half: 1 });
 
-    slow = Math.max(0, slow + (gap > 1 / 38 && gap < 0.25 ? 1 : -0.6));
-    if (slow > 40) {
-      slow = 0;
-      if (quality > 0.45) {
-        quality *= 0.8;
-        stale = true;
-      }
+    pace(gap);
+  };
+
+  // Every so often, see whether the picture keeps up with the screen. If not,
+  // draw it a little less sharp. If that didn't help, the drawing was not what
+  // held things up (some phones cap the frame rate to save power), so go back.
+  const watch = { rest: 1.5, gaps: [], before: 0, from: 1 };
+  const pace = (gap) => {
+    if (settled || gap > 0.25) return;
+    // The first moments of a scene are always bumpy, and so is a new size.
+    watch.rest -= gap;
+    if (watch.rest > 0) return;
+    watch.gaps.push(gap);
+    if (watch.gaps.length < 40) return;
+    const each = watch.gaps.sort((a, b) => a - b)[24];
+    watch.gaps = [];
+    watch.rest = 0.25;
+    if (watch.before && each > watch.before * 0.94) {
+      quality = watch.from;
+      settled = true;
+      stale = true;
+    } else if (each > 1 / 50 && quality > 0.45) {
+      watch.before = each;
+      watch.from = quality;
+      quality *= each > 1 / 32 ? 0.72 : 0.84;
+      stale = true;
+    } else watch.before = 0;
+  };
+
+  // Getting ready
+  let ready = false;
+  let alive = true;
+  let built = false;
+  let begun = 0;
+  let steps = def.warmUp * 30;
+  const building = Promise.all([renderer.compileAsync(world, camera), renderer.compileAsync(casters, sunCamera), renderer.compileAsync(passes, flat)])
+    .catch(() => {})
+    .then(() => {
+      built = true;
+    });
+  const prepare = (now) => {
+    frame = requestAnimationFrame(prepare);
+    begun = begun || now;
+    const until = performance.now() + 22;
+    while (steps > 0 && performance.now() < until) {
+      flock.step(1 / 30);
+      steps -= 1;
     }
+    // A slow device goes on with a flock that is still gathering.
+    if (!built || (steps > 0 && now - begun < 3000)) return;
+    cancelAnimationFrame(frame);
+    ready = true;
+    birds.moved();
+    tick(now);
+    if (alive && onReady) onReady();
   };
   const stop = () => {
     cancelAnimationFrame(frame);
@@ -426,7 +527,7 @@ export function createStage(canvas, { onLost }, def) {
 
   return {
     start() {
-      if (!frame) frame = requestAnimationFrame(tick);
+      if (!frame) frame = requestAnimationFrame(ready ? tick : prepare);
     },
     stop,
     resize() {
@@ -437,13 +538,17 @@ export function createStage(canvas, { onLost }, def) {
     },
     point() {}, // the orbit listens for itself
     dispose() {
+      alive = false;
       stop();
       canvas.removeEventListener('webglcontextlost', lost);
       orbit.dispose();
-      shade.depthTexture.dispose();
-      main.depthTexture.dispose();
-      trash.forEach((thing) => thing.dispose());
-      renderer.dispose();
+      // Programs still being built can't be thrown away yet.
+      building.then(() => {
+        shade.depthTexture.dispose();
+        main.depthTexture.dispose();
+        trash.forEach((thing) => thing.dispose());
+        renderer.dispose();
+      });
     },
   };
 }

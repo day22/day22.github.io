@@ -3,7 +3,7 @@ import { MIRROR } from '../shared/glsl';
 import { createLeaves } from '../shared/leaves';
 import { modelShader } from '../shared/model';
 import { createStage, isSmall } from '../shared/stage';
-import { crowModel } from '../shared/wings';
+import { crowModel, PLAIN_CROW } from '../shared/wings';
 import { createFlock } from './flock';
 import { buildPark, buildTug, fallingLeaves, ground } from './park';
 import { buildPlayers } from './players';
@@ -56,7 +56,7 @@ export const createScene = (canvas, options = {}) => {
     flock: (small) => createFlock(small ? 200 : 340, { halfWidth: 1.3, top: 1.6 }, legs),
     warmUp: 2,
     birds: {
-      size: 0.021, model: crowModel(isSmall() ? 6 : 8), beat: [15, 6], roll: 0.4, gloss: 0.05,
+      size: 0.021, model: crowModel(isSmall() ? 6 : 8), beat: [15, 6], roll: 0.4, plain: PLAIN_CROW, gloss: 0.05,
       color: 'vec3(0.115, 0.125, 0.150)', glow: 'vec3(0.045, 0.040, 0.034)',
     },
     uniforms: () => ({}),
