@@ -68,7 +68,7 @@ float mist(vec3 p) {
 `;
 
 export const SURFACE = `
-const int CONCRETE = 1; const int STEEL = 2; const int LAWN = 3; const int BARK = 4; const int FOREST = 5; const int PAINT = 6; const int GLASS = 7;
+const int CONCRETE = 1; const int STEEL = 2; const int LAWN = 3; const int BARK = 4; const int FOREST = 5; const int PAINT = 6; const int GLASS = 7; const int PAVED = 8; const int WALL = 9;
 void surface(int kind, vec3 p, inout vec3 n, inout vec3 c, inout vec3 glow, inout float gloss) {
   if (kind == CONCRETE) {
     // Poured in wooden forms ninety years ago, and rained on ever since
@@ -93,15 +93,18 @@ void surface(int kind, vec3 p, inout vec3 n, inout vec3 c, inout vec3 glow, inou
     gloss = 0.10;
   } else if (kind == PAINT) gloss = 0.12;
   else if (kind == GLASS) gloss = 0.7;
+  else if (kind == PAVED) c *= 0.72 + 0.4 * fbm(p.xz * 14.0) + 0.16 * noise(p.xz * 190.0);
+  else if (kind == WALL) c *= 0.8 + 0.3 * fbm(vec2((p.x + p.z) * 9.0, p.y * 14.0));
   else if (kind == LAWN) {
-    // A gravel path runs down the nave, under the arches to the river.
-    float bend = p.x + 0.25 - 0.03 * sin(p.z * 2.2);
-    float path = smoothstep(0.046, 0.036, abs(bend) + (noise(p.xz * 50.0) - 0.5) * 0.02) * smoothstep(-2.3, -2.1, p.z);
     float near = smoothstep(3.4, 0.8, distance(p, cameraPosition) - uExtra);
     float g = mix(0.5, fbm(p.xz * 26.0) * 0.6 + noise(p.xz * 220.0) * 0.4, 0.3 + 0.7 * near);
-    vec3 turf = c * (0.38 + 0.9 * g);
-    c = mix(turf, vec3(0.44, 0.38, 0.29) * (0.7 + 0.5 * g), path);
-    c = mix(c, vec3(0.20, 0.18, 0.15), smoothstep(0.045, 0.0, p.y));
+    c *= 0.38 + 0.9 * g;
+    // Worn and dry in places
+    c = mix(c, vec3(0.20, 0.17, 0.07) * (0.6 + 0.8 * g), smoothstep(0.5, 0.78, fbm(p.xz * 2.3 + 7.0)) * 0.6);
+    c *= 0.84 + 0.3 * fbm(p.xz * 5.0);
+    // A strip of sandy beach, dark where the river has just been
+    vec3 sand = vec3(0.40, 0.33, 0.24) * (0.75 + 0.45 * g);
+    c = mix(c, mix(vec3(0.17, 0.15, 0.12), sand, smoothstep(0.003, 0.016, p.y)), smoothstep(0.058, 0.044, p.y + (noise(p.xz * 30.0) - 0.5) * 0.016));
     if (p.z < -7.5) c = vec3(0.050, 0.085, 0.045);
     n = normalize(n + vec3(noise(p.xz * 180.0) - 0.5, 0.0, noise(p.xz * 180.0 + 40.0) - 0.5) * 0.6 * near);
   } else if (kind == BARK) c *= 0.55 + 0.95 * fbm(vec2(atan(n.x, n.z) * 4.0, p.y * 22.0));

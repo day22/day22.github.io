@@ -41,6 +41,7 @@ export const scenes = [
     title: 'St. Johns Bridge',
     label: 'Bridge',
     place: 'Cathedral Park, Portland',
+    credit: { text: 'Map data © OpenStreetMap', link: 'https://www.openstreetmap.org/copyright' },
     hint: 'Drag to look around',
     View: lazy(() => import('../scenes3d/bridge/Bridge')),
   },

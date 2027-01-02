@@ -6,9 +6,9 @@ import { AXIS } from './sky';
 // green steel deck on trusses, and two Gothic towers carrying the cables.
 
 const [CONCRETE, STEEL, PAINT] = [1, 2, 6];
-export const PIERS = [3.95, 3.15, 2.35, 1.55, 0.75, -0.05, -0.85, -1.65];
+export const PIERS = [4.3, 3.4, 2.6, 1.8, 1.12, 0.45];
 export const TOWERS = [-2.9, -8.5];
-const ANCHOR = -0.05;
+const ANCHOR = 0.45; // the last pier on land, which holds the ends of the cables
 export const DECK = 0.95;
 export const ROAD = 0.0185; // the road surface, above DECK
 const NEAR = 4.6;
@@ -115,6 +115,14 @@ export function buildBridge(model, ground, small) {
     }
   });
 
+  // The anchor pier is a pair of great blocks
+  [-1, 1].forEach((k) => {
+    const foot = ground(AXIS, ANCHOR) - 0.05;
+    post([AXIS + k * 0.215, foot, ANCHOR], [AXIS + k * 0.2, SEAT, ANCHOR], [0.17, 0.34], [0.13, 0.25], concrete);
+    model.box(AXIS + k * 0.2, SEAT - 0.02, ANCHOR, 0.15, 0.03, 0.28, concrete);
+    model.box(AXIS + k * 0.217, foot, ANCHOR, 0.2, 0.1, 0.38, concrete);
+  });
+
   // ---- Deck ----
   const far = FAR;
   strip(AXIS, DECK, 0.385, 0.016, { color: rgb('#5d6a64'), kind: STEEL });
@@ -166,8 +174,8 @@ export function buildBridge(model, ground, small) {
     }
   };
   for (let k = -2; k <= 2; k += 1) strip(AXIS + k * 0.055, DECK - 0.012, 0.008, 0.012, steel);
-  truss(NEAR, -1.65, SEAT + 0.008, DECK - 0.004, 0.1, 0.0042);
-  truss(-1.65, far, DECK - 0.066, DECK - 0.004, small ? 0.2 : 0.12, 0.003);
+  truss(NEAR, ANCHOR, SEAT + 0.008, DECK - 0.004, 0.1, 0.0042);
+  truss(ANCHOR, far, DECK - 0.066, DECK - 0.004, small ? 0.2 : 0.12, 0.003);
 
   // ---- Towers ----
   model.bend = withTowers;

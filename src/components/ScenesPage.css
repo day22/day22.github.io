@@ -200,6 +200,15 @@
   opacity: 0.85;
 }
 
+.scene-caption .scene-credit {
+  font-size: 12px;
+}
+
+.scene-credit a {
+  color: inherit;
+  pointer-events: auto;
+}
+
 .scene-sound,
 .scene-switcher {
   min-height: 44px;

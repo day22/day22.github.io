@@ -21,8 +21,10 @@ export function createModel() {
   const v = new THREE.Vector3();
   const place = { p: new THREE.Vector3(), q: new THREE.Quaternion(), s: new THREE.Vector3() };
   const UP = new THREE.Vector3(0, 1, 0);
+  const framed = new THREE.Matrix4();
 
-  const add = (geometry, at, { color: c = [0.5, 0.5, 0.5], glow: g = [0, 0, 0], kind: k = 0, shape, parts } = {}) => {
+  const add = (geometry, local, { color: c = [0.5, 0.5, 0.5], glow: g = [0, 0, 0], kind: k = 0, shape, parts } = {}) => {
+    const at = api.frame ? framed.multiplyMatrices(api.frame, local) : local;
     const first = position.length / 3;
     const p = geometry.attributes.position;
     const n = geometry.attributes.normal;
@@ -49,6 +51,7 @@ export function createModel() {
   const tubes = {};
   const api = {
     add,
+    frame: null, // set to a matrix to place whole things, such as a parked car
     bend: null, // set to (v) => ... to move every point added from then on
     // x and z are the middle; y is the bottom.
     box(x, y, z, w, h, d, look, turn = 0) {

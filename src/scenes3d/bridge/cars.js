@@ -96,7 +96,7 @@ const fireGear = (m) => {
   m.tube([0, 5.8, 2], [0, 6.35, 2], 0.4, 0.35, { color: rgb('#ff3a20'), glow: rgb('#ff3a20', 0.8) }, 10);
 };
 
-const KINDS = [
+export const KINDS = [
   { long: 11, build: keiTruck('#eef0ec', plants) },
   {
     // A VW camper with the top up front and a stripe down the side

@@ -3,7 +3,8 @@
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
 // `climb` lifts the point you look at as you rise, for scenes with something up high.
-export function createOrbit(canvas, { target: base, climb = 0, turn, rise, distance, limits, drift = 0.1, floor = 0.13, narrow = 0.62 }) {
+// `above(x, z)` is the lowest the camera may go there, to keep it out of hills and houses.
+export function createOrbit(canvas, { target: base, climb = 0, above, turn, rise, distance, limits, drift = 0.1, floor = 0.13, narrow = 0.62 }) {
   const target = base.clone();
   const goal = { turn, rise, zoom: 1 };
   const now = { ...goal };
@@ -100,11 +101,9 @@ export function createOrbit(canvas, { target: base, climb = 0, turn, rise, dista
       // They also stand a little higher, to see over the water.
       const low = Math.min(0.32, floor / Math.min(1, camera.aspect) ** 0.9);
       const back = distance * now.zoom * Math.max(1, (1.45 / camera.aspect) ** narrow);
-      camera.position.set(
-        target.x + Math.sin(a) * Math.cos(e) * back,
-        Math.max(low, target.y + Math.sin(e) * back),
-        target.z + Math.cos(a) * Math.cos(e) * back
-      );
+      const x = target.x + Math.sin(a) * Math.cos(e) * back;
+      const z = target.z + Math.cos(a) * Math.cos(e) * back;
+      camera.position.set(x, Math.max(low, above ? above(x, z) : 0, target.y + Math.sin(e) * back), z);
       // How much further back than on a wide screen. Air that near is left clear.
       this.extra = Math.max(0, back - distance);
       camera.lookAt(target);

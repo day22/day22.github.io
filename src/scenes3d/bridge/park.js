@@ -3,11 +3,13 @@ import { seeded } from '../../scenes/shared/random';
 import { createDrift } from '../shared/drift';
 import { createModel, rgb } from '../shared/model';
 import { growFir, growTree, leafCrown } from '../shared/trees';
+import { SHORE, TREES } from './map';
 import { AXIS } from './sky';
 import { buildBridge, PIERS } from './span';
+import { buildTown, isPaved } from './town';
 
-// Cathedral Park: lawns that run down to the Willamette beneath the bridge, and
-// the wooded hills of Forest Park on the far bank.
+// Cathedral Park: lawns and groves that run down to the Willamette beneath the
+// bridge, and the wooded hills of Forest Park on the far bank.
 
 const [LAWN, BARK, FOREST, PAINT] = [3, 4, 5, 6];
 const smooth = (a, b, v) => {
@@ -15,15 +17,30 @@ const smooth = (a, b, v) => {
   return k * k * (3 - 2 * k);
 };
 
+// Where the river's edge is, for any x
+const shore = (x) => {
+  const last = SHORE.length - 1;
+  if (x <= SHORE[0][0]) return SHORE[0][1];
+  if (x >= SHORE[last][0]) return SHORE[last][1];
+  const i = SHORE.findIndex(([at]) => at > x);
+  const [[ax, az], [bx, bz]] = [SHORE[i - 1], SHORE[i]];
+  return az + ((bz - az) * (x - ax)) / (bx - ax);
+};
+
 export const ground = (x, z) => {
-  const lawn = 0.075 + 0.016 * Math.sin(x * 1.9 + z * 1.3) + 0.03 * smooth(0.6, 2.6, x);
-  const bank = lawn - 0.18 * smooth(-1.95, -2.55, z);
+  const level = smooth(3.9, 4.3, x); // the boat ramp's parking lot is flat
+  const lawn = 0.078 + 0.014 * Math.sin(x * 1.9 + z * 1.3) * (1 - level) + 0.14 * smooth(1, 5, z);
+  const edge = z < 1 && z > -4.5 ? shore(x) : -2;
+  const bank = lawn - 0.19 * smooth(edge + 0.3, edge - 0.34, z);
   const hill = smooth(-8.5, -12, z) * (0.85 + 0.3 * Math.sin(x * 1.1 + 0.6) + 0.18 * Math.sin(x * 2.9));
   return bank + hill;
 };
 
 const FALL = ['#c98a2b', '#d8a53a', '#a9702a', '#8c8a35', '#b9592a'];
 const OLIVE = ['#7f8a35', '#93913a', '#a99a3e', '#6c7a30'];
+
+// Leaves room for the camera where it comes down to the lawn
+const isClear = ([x, z]) => Math.hypot(x - 1.45, z - 1) > 0.58 && Math.hypot(x - 1, z - 1.7) > 0.42;
 
 export function buildPark(small) {
   const random = seeded(1931); // the year the bridge opened
@@ -33,34 +50,48 @@ export function buildPark(small) {
   const leaf = small ? 1.4 : 1;
   const bark = { color: rgb('#43352c'), kind: BARK };
 
-  model.ground(ground, { color: rgb('#59703a'), kind: LAWN }, { reach: 15 });
+  model.ground(ground, { color: rgb('#59703a'), kind: LAWN }, { reach: 15, rings: small ? 90 : 130, spokes: small ? 120 : 180 });
   buildBridge(model, ground, small);
+  buildTown(model, ground, random, small);
 
-  const tree = ([x, z], full, tints, count, levels = 4) => {
+  const tree = ([x, z], full, tints, count, levels = 4, leafy = 1) => {
     const tall = full * 0.74;
     const { tips } = growTree(model, { at: [x, ground(x, z), z], tall, thick: 0.021, levels, spread: 0.72, look: bark, random, sides: 7 });
-    if (count) leafCrown(leaves, { centres: tips, reach: tall * 0.19, flat: 1.05, count: Math.round(count * share), size: 0.0125 * leaf * (tall / 0.55), tints: tints.map((c) => rgb(c)), random });
+    if (count) leafCrown(leaves, { centres: tips, reach: tall * 0.19, flat: 1.05, count: Math.round(count * share), size: 0.0125 * leaf * leafy * (tall / 0.55), tints: tints.map((c) => rgb(c)), random });
   };
-  // Right: a half-turned tree and a bare one. Left: the last of the color.
-  tree([1.0, -0.62], 0.5, OLIVE, 8500);
-  tree([1.36, -0.25], 0.62, FALL, 0, small ? 5 : 6);
-  tree([1.75, -1.2], 0.56, FALL, 6000);
-  tree([0.72, -1.72], 0.34, FALL, 3600);
-  tree([1.32, -1.85], 0.4, OLIVE, 4200);
-  tree([-1.15, -0.75], 0.56, FALL, 8000);
-  tree([-1.7, 0.4], 0.62, OLIVE, 6500);
-  tree([-0.95, -1.8], 0.38, FALL, 3800);
-  tree([-1.95, -1.5], 0.5, OLIVE, 4500);
-  tree([2.3, 0.4], 0.6, FALL, 5000);
   const needles = ['#2c4a38', '#355642', '#243f30'].map((c) => rgb(c));
-  [[-1.45, -1.4, 0.7], [-2.5, -0.6, 0.95], [2.2, -1.75, 0.8], [-1.0, 1.0, 0.8]].forEach(([x, z, tall]) =>
-    growFir(model, leaves, { at: [x, ground(x, z), z], tall, wide: 0.19, count: small ? 500 : 1400, look: bark, tints: needles, random }));
+  // The groves are thick, so most trees get a neighbor
+  const grove = TREES.filter(isClear).flatMap(([x, z]) => {
+    const a = random() * 6.28;
+    const beside = [x + Math.cos(a) * 0.19, z + Math.sin(a) * 0.19];
+    return random() < 0.6 && isClear(beside) && ground(...beside) > 0.05 && !isPaved(...beside, 0.03) && beside[0] > 0.75 ? [[x, z], beside] : [[x, z]];
+  });
+  grove.forEach(([x, z], i) => {
+    // Full detail near the lawn where people play, less farther away
+    const near = Math.hypot(x - 0.6, z) < 2.1;
+    const size = 0.42 + random() * 0.26;
+    if (i % 6 === 4) {
+      growFir(model, leaves, { at: [x, ground(x, z), z], tall: size * 1.35, wide: 0.19, count: (small ? 300 : 900) * (near ? 1.5 : 1), look: bark, tints: needles, random });
+    } else if (near) tree([x, z], size, [OLIVE, FALL, OLIVE, FALL, OLIVE][i % 5], 4200);
+    else tree([x, z], size, [OLIVE, OLIVE, FALL][i % 3], small ? 2200 : 3600, 3, 1.3);
+  });
+  // One bare already
+  tree([1.02, -0.3], 0.56, FALL, 0, small ? 5 : 6);
+
+  // Driftwood along the beach
+  for (let i = 0; i < (small ? 30 : 80); i += 1) {
+    const x = -4 + random() * 8;
+    const z = shore(x) + 0.03 + random() * 0.14;
+    const [turn, long] = [random() * 0.9 - 0.45, 0.04 + random() ** 2 * 0.18];
+    const end = [x + Math.cos(turn) * long, z + Math.sin(turn) * long];
+    model.tube([x, ground(x, z) + 0.004, z], [end[0], ground(...end) + 0.005, end[1]], 0.005, 0.003, { color: rgb(['#a3937d', '#8a7a66', '#b8ab96'][i % 3]), kind: BARK }, 6);
+  }
 
   // Forest Park, thick with firs and a few turning maples
-  const woods = small ? 1300 : 3600;
+  const woods = small ? 1900 : 5200;
   for (let i = 0; i < woods; i += 1) {
     const z = -8.75 - random() ** 1.2 * 5;
-    const x = (random() * 2 - 1) * 9.5;
+    const x = (random() * 2 - 1) * 13;
     const y = ground(x, z) - 0.02;
     const fall = random() < 0.13;
     const tall = (0.17 + random() * 0.16) * (fall ? 0.8 : 1);
@@ -74,8 +105,8 @@ export function buildPark(small) {
     const r = 0.05 + random() ** 0.7 * 2.0;
     const x = 0.2 + Math.cos(a) * r;
     const z = 0.1 + Math.sin(a) * r;
-    if (z < -2 || Math.abs(x - AXIS - 0.03 * Math.sin(z * 2.2)) < 0.044) continue;
-    if (Math.abs(x - AXIS) < 0.24 && PIERS.some((at) => Math.abs(z - at) < 0.1)) continue;
+    if (ground(x, z) < 0.056 || isPaved(x, z, 0.004)) continue;
+    if (Math.abs(x - AXIS) < 0.33 && PIERS.some((at) => Math.abs(z - at) < 0.2)) continue;
     leaves.push({
       at: [x, ground(x, z) + 0.004, z], out: [0, 1, 0], long: 2.3 + random() * 1.9,
       size: 0.0027 * leaf, tint: rgb(random() < 0.2 ? '#948c48' : '#587238', 0.65 + random() * 0.5),
@@ -83,11 +114,12 @@ export function buildPark(small) {
   }
   const all = FALL.map((c) => rgb(c, 0.9));
   for (let i = 0; i < (small ? 1800 : 5200); i += 1) {
-    const [cx, cz, reach] = random() < 0.55 ? [1.0, -0.62, 0.55] : [0.1, -0.2, 1.8];
+    const [cx, cz, reach] = random() < 0.55 ? [TREES[i % TREES.length][0], TREES[i % TREES.length][1], 0.4] : [0.1, -0.2, 1.8];
     const a = random() * Math.PI * 2;
     const r = Math.sqrt(random()) * reach;
     const x = cx + Math.cos(a) * r;
-    const z = Math.max(-1.95, cz + Math.sin(a) * r);
+    const z = cz + Math.sin(a) * r;
+    if (ground(x, z) < 0.03) continue;
     leaves.push({ at: [x, ground(x, z) + 0.004, z], out: [0, 1, 0], size: 0.005 * leaf, tint: all[Math.floor(random() * all.length)] });
   }
   return { model, leaves };
